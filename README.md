@@ -38,7 +38,7 @@ worldmonitor web --open            # bake + open the HTML dashboard
 ## Three front ends
 
 `worldmonitor dash` is the terminal UI. `worldmonitor web` bakes
-`~/.local/share/worldmonitor/dashboard.html` — a single self-contained page
+`data/dashboard.html` — a single self-contained page
 (canvas world map, glow markers scaled by severity, reticles on the worst five
 events of the hour, posture arc, crawling feed). No server: the page inlines its
 own data and coastlines, works from `file://`, and the poller re-bakes it every
@@ -165,7 +165,7 @@ near-zero baseline is arithmetically a huge z-score and epistemically nothing.
 
 ## The sentinel contract
 
-`~/.local/share/worldmonitor/snapshot.json`, written atomically (tmp +
+`data/snapshot.json`, written atomically (tmp +
 `os.replace`), so a reader never sees a partial document. Read it, never write
 it. Top-level keys:
 
@@ -184,9 +184,20 @@ served, but alerting on them is not yet advised.
 
 ## Storage
 
-SQLite in WAL mode at `~/.local/share/worldmonitor/events.db` — concurrent
-reader plus writer, which is exactly the shape here (poller writing, dashboard
-reading). Retention defaults to 30 days, applied by the daemon every 6 hours.
+SQLite in WAL mode at `data/events.db` inside the project — concurrent reader
+plus writer, which is exactly the shape here (poller writing, dashboard and
+console reading). Retention defaults to 30 days, applied by the daemon every 6
+hours.
+
+`data/` is gitignored: it holds the event store, the snapshot and the baked
+dashboard, all regenerable. A fresh checkout bootstraps with
+`worldmonitor backfill --hours 48`. Override the location with
+`WORLDMONITOR_DATA=/some/path`; installed outside a checkout it falls back to
+`~/.local/share/worldmonitor`.
+
+If the search index ever drifts from the events table (manual surgery, an
+interrupted index run), `worldmonitor index --reconcile` repairs both
+directions.
 
 At the default GDELT filter (diplomacy/cooperation events need ≥5 mentions) the
 store grows by roughly 50k events/day.
