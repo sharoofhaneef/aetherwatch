@@ -1,0 +1,11 @@
+# Event store, snapshot and baked dashboard — regenerable, and the DB grows to
+# hundreds of MB. Bootstrap a fresh checkout with: worldmonitor backfill --hours 48
+data/
+
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/

@@ -1,0 +1,198 @@
+# AETHERWATCH — world monitor
+
+A local, key-free global signal monitor. It collects world events from public
+feeds, keeps its own history, derives baselines and short-horizon forecasts,
+and publishes an atomic JSON snapshot that the sentinel layer reads.
+
+Three rules the code holds to:
+
+1. **No fabricated numbers.** Where history is too thin to support a statistic,
+   the field says `insufficient_history` instead of carrying a made-up value.
+2. **Deviation before volume.** GDELT is English-language-media weighted; a
+   region's score is built from deviation against its *own* baseline, damped by
+   its share of global coverage, so dense reporting is not read as instability.
+3. **Theatrics stay in the display layer.** `tui.py` is the only module allowed
+   to be dramatic. Everything it shows came from the analyzer.
+
+## Install
+
+```bash
+cd ~/worldmonitor
+python3 -m venv --system-site-packages .venv
+.venv/bin/pip install -e .
+```
+
+## Use
+
+```bash
+worldmonitor backfill --hours 48   # bootstrap history from static archives
+worldmonitor once                  # one sweep of every collector + snapshot
+worldmonitor dash --standalone     # live dashboard, polling in-process
+worldmonitor run                   # headless poll loop
+worldmonitor snapshot              # human summary of the published snapshot
+worldmonitor snapshot --full       # raw JSON (the sentinel contract)
+worldmonitor stats                 # store and collector health
+worldmonitor web --open            # bake + open the HTML dashboard
+```
+
+## Three front ends
+
+`worldmonitor dash` is the terminal UI. `worldmonitor web` bakes
+`~/.local/share/worldmonitor/dashboard.html` — a single self-contained page
+(canvas world map, glow markers scaled by severity, reticles on the worst five
+events of the hour, posture arc, crawling feed). No server: the page inlines its
+own data and coastlines, works from `file://`, and the poller re-bakes it every
+cycle while the page reloads itself each minute. A served dashboard would have
+meant a second process, a port and another unit to babysit.
+
+`worldmonitor serve` runs the research console on `127.0.0.1:8788` — search,
+entity dossiers, side-by-side comparison, spike scan and brief generation over
+the live store. Interactive querying cannot be baked, so this one is a real
+server; the dashboard stays static.
+
+The honesty rules apply to every surface: `weak` anomalies render dimmed,
+forecasts show their `skill_vs_naive` verdict, `insufficient_history` shows as
+"no forecast" rather than being quietly dropped, and the prior-blend disclosure
+sits in the footer.
+
+## Research layer
+
+```bash
+worldmonitor search "undersea cable" --days 7 --urls
+worldmonitor entity IRAN --days 7
+worldmonitor compare RUSSIA UKRAINE
+worldmonitor framing ISRAEL --axis outlet_kind
+worldmonitor spikes --hours 24
+worldmonitor leadlag --a entity=IRAN --b category=conflict,region=MIDDLE_EAST
+worldmonitor brief --entity SUDAN --days 7 -o sudan.md
+worldmonitor serve                      # console at http://127.0.0.1:8788
+```
+
+**Sources.** 37 newswire outlets (`sources.py`) alongside the structured feeds,
+each tagged with country of publication and funding type — `state`, `public`,
+`commercial`, `specialist`, `ngo`. That metadata is the point: "TASS and the
+Guardian both report X" is a different claim from "two British papers report X".
+The labels are coarse and editable; `state` means state-owned or state-funded,
+not a judgement about accuracy.
+
+**Search** is SQLite FTS5 over event titles, with an `event_entities` index
+mapping events to countries, actors and outlets. Countries are matched from a
+lexicon of names, demonyms and capitals, longest-surface-first, so "South Sudan"
+does not also register SUDAN.
+
+**What the primitives answer:**
+
+| command | question |
+|---|---|
+| `search` | what has been reported, by whom, with links |
+| `entity` | volume, timeline, tone, co-occurring countries, sourcing verdict |
+| `compare` | two entities side by side plus their joint coverage |
+| `framing` | which words each publisher group uses for the same subject (log-odds) |
+| `spikes` | who is running above their own baseline, corpus-change corrected |
+| `leadlag` | does one series lead another, at what lag, with what n |
+| `brief` | a written brief with evidence links and a limits section |
+
+**Corroboration is first-class.** Every entity view reports how many distinct
+publisher countries carried it, and grades the result `corroborated` /
+`weakly corroborated` / `single-origin` / `structured-feed-only`. Independence
+is counted by country of publication, which is a proxy — syndication means many
+outlets often repeat one wire, and the caveat says so.
+
+**Spike ratios are corpus-corrected.** Adding feeds or backfilling lifts every
+entity at once; the raw ratio and the corpus-normalised excess are both
+reported, so a day of feed expansion cannot masquerade as world events.
+
+**Framing refuses to guess.** If fewer than two publisher groups clear the
+minimum headline count, it returns `insufficient_coverage` and the group sizes
+rather than a comparison built on three headlines.
+
+`backfill` matters: a monitor with one hour of data cannot forecast. GDELT
+publishes every past 15-minute slice as a static file and USGS publishes a
+30-day quake feed, so a 48-hour baseline is one download away rather than two
+days of waiting. Backfill is resumable — fetched slices are recorded.
+
+## Collectors
+
+| name | source | gives |
+|---|---|---|
+| `gdelt` | GDELT 2.0 15-min export CSV | geo-coded world events, CAMEO codes, Goldstein scale, media tone |
+| `usgs` | USGS earthquake feed | seismic, incl. 30-day backfill |
+| `eonet` | NASA EONET | wildfires, storms, volcanoes, ice |
+| `gdacs` | GDACS RSS | disaster alerts scored by population exposure |
+| `swpc` | NOAA SWPC | space weather alerts + planetary K index |
+| `rss` | BBC / Al Jazeera / DW | newswire framing, lexically scored |
+| `polymarket` | Polymarket gamma API | prediction-market odds — leading indicator |
+| `markets` | CoinGecko | 24/7 risk-appetite proxy |
+| `iss` | wheretheiss.at | orbital telemetry (display only, zero threat weight) |
+
+None need an API key. The GDELT DOC query API rate-limits shared IPs (HTTP 429),
+which is why the static export path is used instead. A collector that fails is
+recorded against its own name and the sweep continues.
+
+## How scoring works
+
+Per `(region, category)` series on 15-minute buckets, over a 48-hour window,
+anchored to the **last complete bucket** (the in-flight one would always read as
+a lull):
+
+- **deviation** — z-score of the last hour's rate against the trailing baseline.
+- **presence** — sustained severity-weighted activity, damped by
+  `1 / (1 + 3 × regional share of global volume)`.
+- **event score** — `100 × (1 − exp(−(deviation + 0.5 × presence) / 1.5))`.
+- **combined** — `0.40 × structural prior + 0.60 × event score`.
+
+The priors live in `priors.py` and are the one place a human judgement is baked
+into a number — a pure-deviation index reads a chronically violent region as
+"nominal" because violence is its baseline. `posture.prior_weight` in the
+snapshot is the disclosure that this blending happened.
+
+Forecasts are EWMA(0.35) with a Poisson-ish 80% interval, widened by observed
+overdispersion. **Confidence is measured, not asserted**: each series is
+walk-forward backtested one step ahead over its last 24 buckets, and confidence
+is normalized accuracy × history depth. The `backtest` block carries the raw
+numbers including `skill_vs_naive`, which goes negative when EWMA does worse
+than predicting the running mean — that is left visible on purpose. A series
+with fewer than `min_buckets_for_forecast` populated buckets returns
+`status: insufficient_history` and no number at all.
+
+Anomalies carry `baseline_confidence`, which rates the baseline being deviated
+from — it is deliberately *not* called confidence, because it says nothing
+about prediction.
+
+Anomalies are ±2σ deviations, ranked by `|z| × (0.25 + confidence)` and tagged
+`weak: true` when the baseline is too thin to trust — one event against a
+near-zero baseline is arithmetically a huge z-score and epistemically nothing.
+
+## The sentinel contract
+
+`~/.local/share/worldmonitor/snapshot.json`, written atomically (tmp +
+`os.replace`), so a reader never sees a partial document. Read it, never write
+it. Top-level keys:
+
+```
+schema_version, callsign, producer, generated_at, as_of
+posture     { index, level, prior_weight, drivers[], learning_mode, caveat }
+hotspots[]  { region, combined, band, event_score, prior, trend_24h, drivers[] }
+anomalies[] { region, category, z, direction, confidence, weak, samples }
+forecasts[] { region, category, expected, interval, confidence, status }
+correlations[] { a, b, r, samples }
+regions{}, coverage{}, top_events_1h[], orbital
+```
+
+`posture.learning_mode` is true while baselines are still settling: scores are
+served, but alerting on them is not yet advised.
+
+## Storage
+
+SQLite in WAL mode at `~/.local/share/worldmonitor/events.db` — concurrent
+reader plus writer, which is exactly the shape here (poller writing, dashboard
+reading). Retention defaults to 30 days, applied by the daemon every 6 hours.
+
+At the default GDELT filter (diplomacy/cooperation events need ≥5 mentions) the
+store grows by roughly 50k events/day.
+
+## Related
+
+Prior art: `koala73/worldmonitor` (AGPL-3.0) covers the same domain at far
+larger scale. Its methodology informed the prior-blend and observability
+damping here; no code was taken from it.

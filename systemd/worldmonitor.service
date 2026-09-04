@@ -1,0 +1,17 @@
+[Unit]
+Description=AETHERWATCH world monitor poller
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Without this, print() from the poll loop sits in a buffer and the journal
+# stays empty for minutes at a time.
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/worldmonitor/.venv/bin/worldmonitor run
+Restart=on-failure
+RestartSec=30
+WorkingDirectory=%h/worldmonitor
+
+[Install]
+WantedBy=default.target

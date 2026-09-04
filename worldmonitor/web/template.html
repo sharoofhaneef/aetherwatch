@@ -1,0 +1,434 @@
+<title>AETHERWATCH</title>
+<style>
+  :root{
+    --bg:#04070b; --panel:rgba(10,18,26,.72); --edge:rgba(64,214,214,.22);
+    --ink:#dbe7f0; --dim:#63798c; --cyan:#35e0d8; --hot:#ff3b47;
+    --nominal:#3fe08a; --elevated:#ffd54a; --high:#ff9d2e; --severe:#ff3b47; --critical:#ff2b6d;
+    --mono:"JetBrains Mono","DejaVu Sans Mono",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink); font-family:var(--mono);
+    font-size:13px; height:100vh; overflow:hidden;
+    background-image:radial-gradient(ellipse at 50% 0%,rgba(53,224,216,.07),transparent 60%);
+  }
+  /* chrome: vignette + sweeping scanline. two effects, deliberately no more. */
+  body::after{
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:60;
+    background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.75) 100%);
+  }
+  #sweep{
+    position:fixed; left:0; right:0; height:180px; z-index:55; pointer-events:none;
+    background:linear-gradient(180deg,transparent,rgba(53,224,216,.05) 45%,rgba(53,224,216,.11) 50%,transparent);
+    animation:sweep 9s linear infinite;
+  }
+  @keyframes sweep{from{top:-200px}to{top:100vh}}
+
+  .grid{display:grid; grid-template-columns:1fr 430px; grid-template-rows:64px 1fr 128px;
+        height:100vh; gap:10px; padding:10px}
+  header{grid-column:1/3; display:flex; align-items:center; gap:24px;
+         border:1px solid var(--edge); background:var(--panel); padding:0 18px; position:relative}
+  header::before{content:""; position:absolute; left:0; top:0; bottom:0; width:2px; background:var(--cyan);
+                 box-shadow:0 0 14px var(--cyan)}
+  .brand{font-size:22px; letter-spacing:.42em; color:var(--cyan); text-shadow:0 0 18px rgba(53,224,216,.55)}
+  .sub{color:var(--dim); font-size:11px; letter-spacing:.18em}
+  .clock{margin-left:auto; font-size:15px; letter-spacing:.1em}
+  .badge{border:1px solid var(--elevated); color:var(--elevated); padding:3px 9px; font-size:10px;
+         letter-spacing:.16em; animation:blink 2.2s ease-in-out infinite}
+  @keyframes blink{50%{opacity:.35}}
+
+  #mapwrap{position:relative; border:1px solid var(--edge); background:
+    linear-gradient(0deg,rgba(3,10,14,.9),rgba(3,10,14,.65)); overflow:hidden}
+  canvas{display:block; width:100%; height:100%}
+  .corner{position:absolute; width:16px; height:16px; border:1px solid var(--cyan); opacity:.65}
+  .c1{top:6px;left:6px;border-right:0;border-bottom:0} .c2{top:6px;right:6px;border-left:0;border-bottom:0}
+  .c3{bottom:6px;left:6px;border-right:0;border-top:0} .c4{bottom:6px;right:6px;border-left:0;border-top:0}
+  .maplabel{position:absolute; bottom:8px; left:14px; color:var(--dim); font-size:10px; letter-spacing:.16em}
+
+  aside{display:flex; flex-direction:column; gap:10px; min-height:0}
+  .panel{border:1px solid var(--edge); background:var(--panel); padding:10px 12px; min-height:0;
+         display:flex; flex-direction:column}
+  .panel h2{margin:0 0 8px; font-size:10px; letter-spacing:.28em; color:var(--cyan); font-weight:400}
+  .scroll{overflow:auto; min-height:0; scrollbar-width:thin}
+
+  .gauge{display:flex; align-items:center; gap:16px}
+  .gauge .num{font-size:34px; line-height:1}
+  .gauge .lvl{font-size:12px; letter-spacing:.3em}
+
+  table{width:100%; border-collapse:collapse; font-size:12px}
+  td{padding:3px 0; white-space:nowrap}
+  .rname{color:var(--ink)} .rscore{text-align:right; padding-right:8px}
+  .bar{height:4px; background:rgba(255,255,255,.06); position:relative; width:78px}
+  .bar i{position:absolute; left:0; top:0; bottom:0; display:block}
+  .trend.up{color:var(--hot)} .trend.dn{color:var(--nominal)} .trend.flat{color:var(--dim)}
+
+  .sig{display:grid; grid-template-columns:14px 1fr auto; gap:8px; align-items:baseline;
+       padding:2px 0; white-space:nowrap}
+  .sig .tag{font-size:10px; letter-spacing:.1em}
+  .sig .who{overflow:hidden; text-overflow:ellipsis}
+  .sig.weak{opacity:.42}
+  .sig .why{color:var(--dim); font-size:10px; text-align:right}
+  .legend{display:flex; flex-wrap:wrap; gap:8px 14px; padding:6px 0 0; font-size:10px;
+          color:var(--dim); letter-spacing:.08em}
+  .legend b{font-weight:400; display:inline-flex; align-items:center; gap:5px}
+  .dot{width:7px; height:7px; border-radius:50%; display:inline-block}
+  .nofc{color:var(--elevated); font-size:11px}
+
+  footer{grid-column:1/3; border:1px solid var(--edge); background:var(--panel); overflow:hidden;
+         display:flex; flex-direction:column}
+  .tickerhead{font-size:10px; letter-spacing:.28em; color:var(--cyan); padding:6px 12px 2px}
+  .track{display:flex; gap:44px; white-space:nowrap; animation:crawl 90s linear infinite; padding:6px 0}
+  .track:hover{animation-play-state:paused}
+  @keyframes crawl{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  .item{display:inline-flex; gap:8px; align-items:center}
+  .sevbar{letter-spacing:-2px}
+  .note{color:var(--dim); font-size:10px; padding:4px 12px; border-top:1px solid rgba(255,255,255,.05)}
+
+  #boot{position:fixed; inset:0; z-index:80; background:#02050a; display:flex; flex-direction:column;
+        justify-content:center; padding-left:12vw; gap:4px; transition:opacity .8s ease}
+  #boot .big{font-size:42px; letter-spacing:.5em; color:var(--cyan); margin-bottom:22px;
+             text-shadow:0 0 26px rgba(53,224,216,.5)}
+  #boot .ln{color:#7fe9e2; font-size:13px; opacity:0}
+  #boot .ln.on{opacity:1}
+  #boot.done{opacity:0; pointer-events:none}
+</style>
+
+<div id="sweep"></div>
+
+<div id="boot">
+  <div class="big">AETHERWATCH</div>
+  <div id="bootlines"></div>
+</div>
+
+<div class="grid">
+  <header>
+    <div>
+      <div class="brand">AETHERWATCH</div>
+      <div class="sub">GLOBAL SIGNAL MONITOR // SENTINEL DATA LAYER</div>
+    </div>
+    <div class="gauge">
+      <svg width="82" height="82" viewBox="0 0 82 82">
+        <circle cx="41" cy="41" r="34" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="6"/>
+        <circle id="arc" cx="41" cy="41" r="34" fill="none" stroke="var(--cyan)" stroke-width="6"
+                stroke-linecap="round" transform="rotate(-90 41 41)"/>
+      </svg>
+      <div>
+        <div class="num" id="pindex">--</div>
+        <div class="lvl" id="plevel">--</div>
+      </div>
+    </div>
+    <div id="learnbadge"></div>
+    <div class="clock" id="clock">--:--:--Z</div>
+  </header>
+
+  <div id="mapwrap">
+    <canvas id="map"></canvas>
+    <span class="corner c1"></span><span class="corner c2"></span>
+    <span class="corner c3"></span><span class="corner c4"></span>
+    <div class="maplabel" id="maplabel">EQUIRECTANGULAR // LAST 6H // MARK SIZE = SEVERITY</div>
+    <div class="maplabel legend" id="legend" style="bottom:24px"></div>
+  </div>
+
+  <aside>
+    <div class="panel" style="flex:0 0 auto">
+      <h2>REGIONAL POSTURE</h2>
+      <table id="regions"></table>
+    </div>
+    <div class="panel scroll" style="flex:1 1 auto">
+      <h2>SIGNALS</h2>
+      <div id="signals"></div>
+    </div>
+    <div class="panel" style="flex:0 0 auto">
+      <h2>FEED STATUS</h2>
+      <div id="feeds"></div>
+    </div>
+  </aside>
+
+  <footer>
+    <div class="tickerhead">LIVE FEED — LAST HOUR</div>
+    <div class="track" id="track"></div>
+    <div class="note" id="note"></div>
+  </footer>
+</div>
+
+<script type="application/json" id="snapshot-data">__SNAPSHOT__</script>
+<script type="application/json" id="coast-data">__COAST__</script>
+<script>
+const DATA  = JSON.parse(document.getElementById('snapshot-data').textContent);
+const COAST = JSON.parse(document.getElementById('coast-data').textContent);
+
+// Palette mirrors CATEGORY_STYLE in tui.py so both surfaces agree on meaning.
+const CAT = {
+  conflict:'#ff3b47', protest:'#ff9d2e', seismic:'#d36bff', volcano:'#ff5722',
+  wildfire:'#ff6a1f', storm:'#46d5ff', flood:'#3f7dff', hazard:'#4ad6c0',
+  space_weather:'#ffe14d', headline:'#cfd8e3', market:'#4dff9e',
+  diplomacy:'#7a8ba0', cooperation:'#2fbf71', orbital:'#5aa8ff'
+};
+const BAND = {NOMINAL:'var(--nominal)', ELEVATED:'var(--elevated)', HIGH:'var(--high)',
+              SEVERE:'var(--severe)', CRITICAL:'var(--critical)'};
+
+/* ---------- map ---------- */
+const cv = document.getElementById('map'), ctx = cv.getContext('2d');
+let W = 0, H = 0;
+function resize(){
+  const r = cv.parentElement.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  cv.width = r.width * d; cv.height = r.height * d;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  W = r.width; H = r.height;
+}
+const px = lon => (lon + 180) / 360 * W;
+const py = lat => (90 - lat) / 180 * H;
+
+const marks = (DATA.map_points || []).map(p => ({
+  x: p.lon, y: p.lat, s: p.severity || 0,
+  c: CAT[p.category] || '#9fb4c4',
+  phase: Math.random() * Math.PI * 2
+}));
+
+function graticule(){
+  ctx.strokeStyle = 'rgba(53,224,216,.055)'; ctx.lineWidth = 1;
+  for (let lon = -180; lon <= 180; lon += 30){
+    ctx.beginPath(); ctx.moveTo(px(lon), 0); ctx.lineTo(px(lon), H); ctx.stroke();
+  }
+  for (let lat = -60; lat <= 60; lat += 30){
+    ctx.beginPath(); ctx.moveTo(0, py(lat)); ctx.lineTo(W, py(lat)); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(53,224,216,.13)';
+  ctx.beginPath(); ctx.moveTo(0, py(0)); ctx.lineTo(W, py(0)); ctx.stroke();
+}
+
+function coastlines(){
+  ctx.strokeStyle = 'rgba(90,200,205,.42)'; ctx.lineWidth = 1;
+  ctx.fillStyle = 'rgba(20,52,64,.30)';
+  for (const line of COAST){
+    ctx.beginPath();
+    ctx.moveTo(px(line[0][0]), py(line[0][1]));
+    for (let i = 1; i < line.length; i++) ctx.lineTo(px(line[i][0]), py(line[i][1]));
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+}
+
+function plot(t){
+  // Additive blending: overlapping events brighten instead of caking into a
+  // solid mass, so density stays readable where the wire coverage is thickest.
+  ctx.globalCompositeOperation = 'lighter';
+  for (const m of marks){
+    // Each mark carries a fixed random phase so they never breathe in unison.
+    const pulse = 1 + Math.sin(t / 620 + m.phase) * 0.25 * (0.3 + m.s);
+    const r = (0.9 + m.s * 2.6) * pulse;
+    ctx.shadowColor = m.c; ctx.shadowBlur = 3 + m.s * 9;
+    ctx.fillStyle = m.c; ctx.globalAlpha = 0.22 + m.s * 0.45;
+    ctx.beginPath(); ctx.arc(px(m.x), py(m.y), r, 0, 6.2832); ctx.fill();
+    if (m.s > 0.85){                       // ring only on the genuinely severe
+      ctx.globalAlpha = 0.22 + 0.20 * Math.sin(t / 500 + m.phase);
+      ctx.strokeStyle = m.c; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(px(m.x), py(m.y), r * 2.6, 0, 6.2832); ctx.stroke();
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  reticles(t);
+
+  const orb = DATA.orbital;
+  if (orb && orb.lat != null){
+    ctx.strokeStyle = '#5aa8ff'; ctx.shadowColor = '#5aa8ff'; ctx.shadowBlur = 12;
+    const x = px(orb.lon), y = py(orb.lat), a = 5 + Math.sin(t / 400) * 1.6;
+    ctx.beginPath(); ctx.arc(x, y, a, 0, 6.2832); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - 9, y); ctx.lineTo(x + 9, y);
+    ctx.moveTo(x, y - 9); ctx.lineTo(x, y + 9); ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+}
+
+// The five most severe events of the hour get named on the map.
+const TOP = (DATA.top_events_1h || [])
+  .filter(e => e.lat != null).slice(0, 5)
+  .map(e => ({x: e.lon, y: e.lat, s: e.severity,
+              c: CAT[e.category] || '#fff',
+              label: (e.title.split('@')[0] || e.title).trim().slice(0, 34).toUpperCase()}));
+
+function reticles(t){
+  ctx.font = '10px var(--mono)';
+  const placed = [];        // label boxes already drawn, for collision avoidance
+  for (const m of TOP){
+    const x = px(m.x), y = py(m.y);
+    let ly = y - 13;
+    // Two events in the same city would print on top of each other; nudge
+    // each label clear of the ones already down.
+    for (let guard = 0; guard < 8; guard++){
+      const clash = placed.some(q => Math.abs(q.x - x) < 190 && Math.abs(q.y - ly) < 13);
+      if (!clash) break;
+      ly -= 15;
+    }
+    placed.push({x, y: ly});
+    const r = 11 + Math.sin(t / 700) * 1.5;
+    ctx.strokeStyle = m.c; ctx.globalAlpha = .75; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let a = 0; a < 4; a++){
+      const s0 = a * Math.PI / 2 + 0.35, s1 = s0 + 0.55;
+      ctx.arc(x, y, r, s0, s1); ctx.moveTo(x + r * Math.cos(s1 + 0.9), y + r * Math.sin(s1 + 0.9));
+    }
+    ctx.stroke();
+    const w = ctx.measureText(m.label).width;
+    ctx.globalAlpha = .5;
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + r + 14, ly + 3);
+    ctx.lineTo(x + r + 20 + w, ly + 3); ctx.stroke();
+    ctx.globalAlpha = .30; ctx.fillStyle = '#02060a';
+    ctx.fillRect(x + r + 16, ly - 9, w + 6, 13);
+    ctx.globalAlpha = .95; ctx.fillStyle = m.c;
+    ctx.fillText(m.label, x + r + 19, ly);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function frame(t){
+  ctx.clearRect(0, 0, W, H);
+  graticule(); coastlines(); plot(t);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- panels ---------- */
+function renderPosture(){
+  const p = DATA.posture || {};
+  const idx = p.index || 0, lvl = p.level || 'UNKNOWN', col = BAND[lvl] || 'var(--cyan)';
+  document.getElementById('pindex').textContent = idx.toFixed(1);
+  document.getElementById('pindex').style.color = col;
+  const el = document.getElementById('plevel');
+  el.textContent = lvl; el.style.color = col;
+  const arc = document.getElementById('arc'), C = 2 * Math.PI * 34;
+  arc.style.stroke = col;
+  arc.setAttribute('stroke-dasharray', `${C * idx / 100} ${C}`);
+  arc.style.filter = 'drop-shadow(0 0 6px ' + col + ')';
+  if (p.learning_mode){
+    document.getElementById('learnbadge').innerHTML =
+      '<span class="badge">LEARNING MODE — BASELINES SETTLING</span>';
+  }
+}
+
+function renderRegions(){
+  const rows = (DATA.hotspots || []).map(h => {
+    const col = BAND[h.band] || 'var(--dim)';
+    const t = h.trend_24h || 0;
+    const cls = h.trend_status !== 'ok' ? 'flat' : t > 0 ? 'up' : t < 0 ? 'dn' : 'flat';
+    const arrow = h.trend_status !== 'ok' ? '·' : t > 0 ? '▲' : t < 0 ? '▼' : '—';
+    const tv = h.trend_status !== 'ok' ? 'n/a' : Math.abs(t).toFixed(0);
+    return `<tr>
+      <td class="rname">${h.region.replace(/_/g,' ')}</td>
+      <td class="rscore" style="color:${col}">${(h.combined||0).toFixed(1)}</td>
+      <td><div class="bar"><i style="width:${Math.min(100,h.combined||0)}%;background:${col};
+           box-shadow:0 0 8px ${col}"></i></div></td>
+      <td class="trend ${cls}" style="text-align:right">${arrow}${tv}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('regions').innerHTML = rows;
+}
+
+function renderSignals(){
+  const out = [];
+  out.push('<div style="color:var(--dim);font-size:10px;letter-spacing:.2em;margin:2px 0 4px">ANOMALIES</div>');
+  const an = DATA.anomalies || [];
+  if (!an.length) out.push('<div class="sig"><span class="why">no deviation beyond 2σ</span></div>');
+  for (const a of an.slice(0, 8)){
+    const col = a.direction === 'spike' ? '#ff5964' : '#4fc3ff';
+    // weak == baseline too thin to trust; dimmed rather than hidden.
+    out.push(`<div class="sig ${a.weak ? 'weak' : ''}">
+      <span class="tag" style="color:${col}">${a.direction === 'spike' ? '▲' : '▼'}</span>
+      <span class="who">${a.region.replace(/_/g,' ')}/${a.category}</span>
+      <span class="why">z ${a.z > 0 ? '+' : ''}${a.z} · base ${a.baseline_confidence}
+        ${a.weak ? '· thin' : ''}</span></div>`);
+  }
+  out.push('<div style="color:var(--dim);font-size:10px;letter-spacing:.2em;margin:10px 0 4px">FORECAST +15 MIN</div>');
+  const fc = (DATA.forecasts || []).filter(f => f.status === 'ok');
+  if (!fc.length){
+    out.push('<div class="nofc">no forecast — insufficient history</div>');
+  }
+  for (const f of fc.slice(0, 9)){
+    const arrow = f.direction === 'rising' ? '▲' : f.direction === 'falling' ? '▼' : '—';
+    const skill = f.backtest && f.backtest.skill_vs_naive;
+    const beats = skill == null ? '' : (skill > 0 ? ' ✓' : ' ✗naive');
+    out.push(`<div class="sig">
+      <span class="tag" style="color:var(--dim)">${arrow}</span>
+      <span class="who">${f.region.replace(/_/g,' ')}/${f.category}</span>
+      <span class="why">exp ${f.expected} [${f.interval[0]}–${f.interval[1]}]
+        · c${f.confidence}${beats}</span></div>`);
+  }
+  document.getElementById('signals').innerHTML = out.join('');
+}
+
+function renderTicker(){
+  const evs = DATA.top_events_1h || [];
+  const one = evs.map(e => {
+    const c = CAT[e.category] || '#9fb4c4';
+    const bar = '▮'.repeat(Math.max(1, Math.round(e.severity * 8)));
+    return `<span class="item"><span class="sevbar" style="color:${c}">${bar}</span>
+      <span style="color:var(--dim)">${e.region.replace(/_/g,' ')}</span>
+      <span>${e.title.replace(/</g,'&lt;')}</span></span>`;
+  }).join('');
+  document.getElementById('track').innerHTML = one + one;   // duplicated for seamless crawl
+}
+
+function renderFeeds(){
+  const cs = (DATA.coverage || {}).collectors || [];
+  const now = Date.now() / 1000;
+  document.getElementById('feeds').innerHTML = cs.map(c => {
+    const ok = !c.last_error;
+    const col = ok ? 'var(--nominal)' : 'var(--severe)';
+    const age = c.last_run ? Math.round(now - c.last_run) : null;
+    const when = age == null ? 'never' : age < 90 ? age + 's ago'
+               : Math.round(age / 60) + 'm ago';
+    return `<div class="sig">
+      <span class="dot" style="background:${col};box-shadow:0 0 7px ${col}"></span>
+      <span class="who">${c.name}</span>
+      <span class="why">${ok ? when : 'FAILING'} · ${c.total_count || 0} total</span>
+    </div>`;
+  }).join('');
+}
+
+function renderLegend(){
+  const shown = ['conflict','protest','seismic','storm','wildfire','flood',
+                 'space_weather','headline','market','diplomacy'];
+  document.getElementById('legend').innerHTML = shown.map(k =>
+    `<b><span class="dot" style="background:${CAT[k]};box-shadow:0 0 6px ${CAT[k]}"></span>${k.replace('_',' ')}</b>`
+  ).join('');
+}
+
+function renderNote(){
+  const p = DATA.posture || {}, c = DATA.coverage || {};
+  const asOf = new Date((DATA.as_of || DATA.generated_at) * 1000).toISOString().slice(11, 19);
+  document.getElementById('note').textContent =
+    `as of ${asOf}Z (last complete bucket) · ${c.events_total ? c.events_total.toLocaleString() : 0} events` +
+    ` · ${(c.history_span_hours || 0).toFixed(0)}h history · region scores are ` +
+    `${Math.round((p.prior_weight || 0) * 100)}% hand-set structural prior, ` +
+    `${100 - Math.round((p.prior_weight || 0) * 100)}% measured deviation — see priors.py` +
+    ` · schema v${DATA.schema_version}`;
+}
+
+function clock(){
+  document.getElementById('clock').textContent =
+    new Date().toISOString().slice(11, 19) + 'Z';
+}
+
+/* ---------- boot ---------- */
+const BOOT = __BOOTLINES__;
+function boot(){
+  const host = document.getElementById('bootlines'), overlay = document.getElementById('boot');
+  if (sessionStorage.getItem('aw_booted')){ overlay.remove(); return; }
+  sessionStorage.setItem('aw_booted', '1');
+  BOOT.forEach((line, i) => {
+    const el = document.createElement('div');
+    el.className = 'ln'; el.textContent = '  ' + line;
+    host.appendChild(el);
+    setTimeout(() => el.classList.add('on'), 120 * i);
+  });
+  setTimeout(() => overlay.classList.add('done'), 120 * BOOT.length + 550);
+  setTimeout(() => overlay.remove(), 120 * BOOT.length + 1500);
+}
+
+window.addEventListener('resize', resize);
+resize(); renderPosture(); renderRegions(); renderSignals(); renderTicker(); renderLegend(); renderFeeds(); renderNote();
+clock(); setInterval(clock, 1000);
+requestAnimationFrame(frame);
+boot();
+// The poller re-bakes this file every cycle; reload to pick up the new snapshot.
+setTimeout(() => location.reload(), 60000);
+</script>

@@ -1,0 +1,134 @@
+"""Local research API.
+
+The baked dashboard stays a static file — glanceable, no process. Interactive
+querying cannot be baked, so this serves the research engine over HTTP, bound
+to loopback only. Reads go straight at SQLite; WAL means the poller keeps
+writing underneath without blocking.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import HTMLResponse, PlainTextResponse
+
+from . import CALLSIGN, __version__
+from .brief import entity_brief, situation_brief
+from .config import CONFIG
+from .research import (compare, corroboration, entity_profile, framing,
+                       lead_lag, search, series, spikes)
+from .snapshot import read as read_snapshot
+from .sources import OUTLETS
+from .store import Store
+
+CONSOLE = Path(__file__).parent / "web" / "console.html"
+
+app = FastAPI(title=f"{CALLSIGN} research API", version=__version__)
+_store: Store | None = None
+
+
+def store() -> Store:
+    global _store
+    if _store is None:
+        _store = Store(CONFIG)
+    return _store
+
+
+@app.get("/", response_class=HTMLResponse)
+def console() -> str:
+    return CONSOLE.read_text()
+
+
+@app.get("/api/health")
+def health() -> dict:
+    t = store().totals()
+    return {"callsign": CALLSIGN, "version": __version__,
+            "events": t["events"], "by_source": t["by_source"]}
+
+
+@app.get("/api/sources")
+def sources() -> dict:
+    return {"outlets": [o._asdict() for o in OUTLETS]}
+
+
+@app.get("/api/snapshot")
+def snapshot() -> dict:
+    doc = read_snapshot(CONFIG)
+    if doc is None:
+        raise HTTPException(503, "no snapshot yet")
+    return doc
+
+
+@app.get("/api/search")
+def api_search(q: str = "", days: float = 7.0, entity: str | None = None,
+               source: list[str] | None = Query(None),
+               region: list[str] | None = Query(None),
+               category: list[str] | None = Query(None),
+               limit: int = 60) -> dict:
+    return search(store(), q, days=days, sources=source, regions=region,
+                  categories=category, entity=entity, limit=min(limit, 500))
+
+
+@app.get("/api/entity/{name}")
+def api_entity(name: str, days: float = 7.0) -> dict:
+    return entity_profile(store(), name, days=days)
+
+
+@app.get("/api/corroboration/{name}")
+def api_corroboration(name: str, hours: float = 24.0) -> dict:
+    return corroboration(store(), name, hours=hours)
+
+
+@app.get("/api/framing/{name}")
+def api_framing(name: str, days: float = 7.0,
+                axis: str = "outlet_kind") -> dict:
+    return framing(store(), name, days=days, axis=axis)
+
+
+@app.get("/api/compare")
+def api_compare(a: str, b: str, days: float = 7.0) -> dict:
+    return compare(store(), a, b, days=days)
+
+
+@app.get("/api/spikes")
+def api_spikes(hours: float = 24.0, baseline_days: float = 7.0,
+               kind: str = "country") -> dict:
+    return spikes(store(), hours=hours, baseline_days=baseline_days, kind=kind)
+
+
+@app.get("/api/series")
+def api_series(entity: str | None = None, category: str | None = None,
+               region: str | None = None, source: str | None = None,
+               days: float = 7.0, bucket_hours: float = 1.0) -> dict:
+    data = series(store(), entity=entity, category=category, region=region,
+                  source=source, days=days, bucket_hours=bucket_hours)
+    return {"points": [{"ts": t, "count": c} for t, c in data],
+            "samples": sum(1 for _, c in data if c)}
+
+
+@app.get("/api/leadlag")
+def api_leadlag(a: str, b: str, days: float = 7.0, bucket_hours: float = 1.0,
+                max_lag: int = 12) -> dict:
+    def parse(spec: str) -> dict:
+        out = {}
+        for part in spec.split(","):
+            if "=" in part:
+                k, v = part.split("=", 1)
+                if k.strip() in ("entity", "category", "region", "source"):
+                    out[k.strip()] = v.strip()
+        return out
+
+    return lead_lag(store(), parse(a), parse(b), days=days,
+                    bucket_hours=bucket_hours, max_lag=max_lag)
+
+
+@app.get("/api/brief", response_class=PlainTextResponse)
+def api_brief(entity: str | None = None, days: float = 2.0) -> str:
+    return (entity_brief(store(), entity, days=days) if entity
+            else situation_brief(store(), days=days, cfg=CONFIG))
+
+
+def serve(host: str = "127.0.0.1", port: int = 8788) -> None:
+    import uvicorn
+    uvicorn.run(app, host=host, port=port, log_level="warning")

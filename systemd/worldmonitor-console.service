@@ -1,0 +1,14 @@
+[Unit]
+Description=AETHERWATCH research console (loopback only)
+After=network-online.target
+
+[Service]
+Type=simple
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/worldmonitor/.venv/bin/worldmonitor serve --host 127.0.0.1 --port 8788
+Restart=on-failure
+RestartSec=15
+WorkingDirectory=%h/worldmonitor
+
+[Install]
+WantedBy=default.target

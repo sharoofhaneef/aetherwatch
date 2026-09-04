@@ -1,0 +1,374 @@
+<title>AETHERWATCH Research Console</title>
+<style>
+ :root{--bg:#05080c;--panel:#0a1118;--edge:#16323c;--ink:#dbe7f0;--dim:#6b8296;
+       --cyan:#35e0d8;--hot:#ff5964;--warm:#ffb34a;--good:#3fe08a;
+       --mono:"JetBrains Mono","DejaVu Sans Mono",ui-monospace,monospace}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.5 var(--mono);height:100vh;
+      display:flex;flex-direction:column;overflow:hidden}
+ header{display:flex;align-items:center;gap:20px;padding:9px 16px;border-bottom:1px solid var(--edge);
+        background:linear-gradient(180deg,#08131a,#060d13)}
+ .brand{color:var(--cyan);letter-spacing:.34em;font-size:15px}
+ .tabs{display:flex;gap:2px;margin-left:12px}
+ .tab{padding:5px 14px;border:1px solid transparent;color:var(--dim);cursor:pointer;letter-spacing:.14em;font-size:11px}
+ .tab.on{color:var(--cyan);border-color:var(--edge);background:#0c1a22}
+ .tab:hover{color:var(--ink)}
+ .health{margin-left:auto;color:var(--dim);font-size:11px}
+ main{flex:1;overflow:auto;padding:14px 16px}
+ .view{display:none} .view.on{display:block}
+ .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+ input,select,button{background:#08121a;color:var(--ink);border:1px solid var(--edge);
+                     padding:6px 9px;font:12px var(--mono)}
+ input:focus,select:focus{outline:1px solid var(--cyan)}
+ button{cursor:pointer;color:var(--cyan);letter-spacing:.1em}
+ button:hover{background:#0e1d26}
+ input.wide{min-width:320px;flex:1}
+ table{width:100%;border-collapse:collapse;font-size:12px}
+ th{text-align:left;color:var(--dim);font-weight:400;letter-spacing:.14em;font-size:10px;
+    border-bottom:1px solid var(--edge);padding:5px 8px 5px 0}
+ td{padding:5px 8px 5px 0;border-bottom:1px solid #0d1a22;vertical-align:top}
+ tr:hover td{background:#08131a}
+ a{color:var(--cyan);text-decoration:none} a:hover{text-decoration:underline}
+ .chip{display:inline-block;padding:1px 6px;border:1px solid var(--edge);color:var(--dim);
+       font-size:10px;margin-right:4px;cursor:pointer}
+ .chip:hover{color:var(--cyan);border-color:var(--cyan)}
+ .chip.state{border-color:#5b3a52;color:#d98fc0} .chip.commercial{border-color:#2c4a5a}
+ .chip.public{border-color:#2f5a44;color:#7fd3a8} .chip.specialist{border-color:#5a4a2c;color:#d9bd8f}
+ .chip.ngo{border-color:#3a4a6a;color:#93aee0}
+ .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+ .card{border:1px solid var(--edge);background:var(--panel);padding:12px 14px;margin-bottom:12px}
+ .card h3{margin:0 0 8px;font-size:11px;letter-spacing:.24em;color:var(--cyan);font-weight:400}
+ .kv{display:grid;grid-template-columns:170px 1fr;gap:3px 12px;font-size:12px}
+ .kv b{color:var(--dim);font-weight:400}
+ .verdict{padding:2px 8px;border:1px solid;display:inline-block;font-size:11px;letter-spacing:.1em}
+ .v-corroborated{color:var(--good);border-color:var(--good)}
+ .v-weakly{color:var(--warm);border-color:var(--warm)}
+ .v-single{color:var(--hot);border-color:var(--hot)}
+ .v-structured{color:var(--dim);border-color:var(--edge)}
+ .spark{display:flex;align-items:flex-end;gap:1px;height:44px;margin:6px 0}
+ .spark i{flex:1;background:var(--cyan);opacity:.75;min-height:1px}
+ .note{color:var(--dim);font-size:11px;margin-top:8px;font-style:italic}
+ .md h1{font-size:18px;color:var(--cyan);letter-spacing:.1em}
+ .md h2{font-size:13px;color:var(--cyan);letter-spacing:.16em;margin-top:18px}
+ .md h3{font-size:12px;color:var(--ink);letter-spacing:.12em}
+ .md code{background:#0b1720;padding:1px 4px;color:var(--warm)}
+ .md em{color:var(--dim)}
+ .md table{margin:8px 0}
+ .empty{color:var(--dim);padding:18px 0}
+ .load{color:var(--warm)}
+</style>
+
+<header>
+  <span class="brand">AETHERWATCH</span>
+  <span style="color:var(--dim);font-size:11px;letter-spacing:.16em">RESEARCH CONSOLE</span>
+  <div class="tabs" id="tabs"></div>
+  <span class="health" id="health">connecting…</span>
+</header>
+
+<main>
+  <section class="view on" id="v-search">
+    <div class="bar">
+      <input class="wide" id="q" placeholder="full-text search  (e.g. ceasefire, sanctions, undersea cable)">
+      <input id="s-entity" placeholder="entity filter (IRAN)" style="width:180px">
+      <select id="s-source"><option value="">any feed</option></select>
+      <select id="s-days">
+        <option value="1">24h</option><option value="3">3d</option>
+        <option value="7" selected>7d</option><option value="30">30d</option>
+      </select>
+      <button onclick="doSearch()">SEARCH</button>
+    </div>
+    <div id="search-out" class="empty">enter a query, or filter by entity alone</div>
+  </section>
+
+  <section class="view" id="v-entity">
+    <div class="bar">
+      <input id="e-name" class="wide" placeholder="entity (IRAN, SUDAN, TAIWAN, NATO…)">
+      <select id="e-days"><option value="1">24h</option><option value="3">3d</option>
+        <option value="7" selected>7d</option><option value="30">30d</option></select>
+      <button onclick="doEntity()">PROFILE</button>
+    </div>
+    <div id="entity-out" class="empty">an entity dossier: volume, who reports it, who it appears with, how independently it is sourced</div>
+  </section>
+
+  <section class="view" id="v-compare">
+    <div class="bar">
+      <input id="c-a" placeholder="entity A" style="width:200px">
+      <input id="c-b" placeholder="entity B" style="width:200px">
+      <select id="c-days"><option value="3">3d</option><option value="7" selected>7d</option>
+        <option value="30">30d</option></select>
+      <button onclick="doCompare()">COMPARE</button>
+    </div>
+    <div id="compare-out" class="empty">two entities side by side, plus the items that mention both</div>
+  </section>
+
+  <section class="view" id="v-spikes">
+    <div class="bar">
+      <select id="sp-hours"><option value="6">6h</option><option value="24" selected>24h</option>
+        <option value="72">72h</option></select>
+      <select id="sp-kind"><option value="country" selected>countries</option>
+        <option value="actor">actors</option></select>
+      <button onclick="doSpikes()">SCAN</button>
+    </div>
+    <div id="spikes-out" class="empty">entities running above their own baseline, corrected for corpus-wide volume change</div>
+  </section>
+
+  <section class="view" id="v-brief">
+    <div class="bar">
+      <input id="b-entity" placeholder="entity (blank = situation brief)" style="width:280px">
+      <select id="b-days"><option value="1">24h</option><option value="2" selected>2d</option>
+        <option value="7">7d</option></select>
+      <button onclick="doBrief()">GENERATE</button>
+      <button onclick="copyBrief()">COPY MARKDOWN</button>
+    </div>
+    <div id="brief-out" class="md empty">a written brief with evidence links and an explicit limits section</div>
+  </section>
+</main>
+
+<script>
+const TABS = [["search","SEARCH"],["entity","ENTITY"],["compare","COMPARE"],
+              ["spikes","SPIKES"],["brief","BRIEF"]];
+let briefText = "";
+
+document.getElementById('tabs').innerHTML = TABS.map(([id,label],i)=>
+  `<span class="tab ${i===0?'on':''}" data-t="${id}" onclick="showTab('${id}')">${label}</span>`).join('');
+
+function showTab(id){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on', t.dataset.t===id));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on', v.id==='v-'+id));
+}
+const esc = s => (s??'').toString().replace(/[<>&]/g, c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+const get = async (u) => (await fetch(u)).json();
+const when = ts => new Date(ts*1000).toISOString().slice(5,16).replace('T',' ');
+
+async function boot(){
+  const h = await get('/api/health');
+  const total = Object.entries(h.by_source).sort((a,b)=>b[1]-a[1])
+    .map(([k,v])=>`${k} ${v.toLocaleString()}`).join(' · ');
+  document.getElementById('health').textContent = `${h.events.toLocaleString()} events — ${total}`;
+  const s = await get('/api/sources');
+  const sel = document.getElementById('s-source');
+  [...new Set(['gdelt','rss','gdacs','usgs','eonet','swpc','polymarket','markets'])]
+    .forEach(k=>sel.innerHTML += `<option value="${k}">${k}</option>`);
+}
+
+function provenance(h){
+  if (h.outlet) return `<span class="chip ${h.outlet_kind}">${h.outlet} · ${h.outlet_country} · ${h.outlet_kind}</span>`;
+  return `<span class="chip">${h.source}</span>`;
+}
+
+function hitRows(hits){
+  return hits.map(h=>`<tr>
+    <td style="color:var(--dim);white-space:nowrap">${when(h.ts)}</td>
+    <td style="white-space:nowrap">${provenance(h)}</td>
+    <td>${h.url?`<a href="${h.url}" target="_blank" rel="noreferrer">${esc(h.title)}</a>`:esc(h.title)}</td>
+    <td style="color:var(--dim);white-space:nowrap">${h.region.replace(/_/g,' ')}</td>
+    <td style="text-align:right">${h.severity.toFixed(2)}</td>
+  </tr>`).join('');
+}
+
+async function doSearch(){
+  const out = document.getElementById('search-out');
+  out.className=''; out.innerHTML='<div class="load">querying…</div>';
+  const q = document.getElementById('q').value.trim();
+  const ent = document.getElementById('s-entity').value.trim();
+  const src = document.getElementById('s-source').value;
+  const days = document.getElementById('s-days').value;
+  let u = `/api/search?days=${days}&limit=120`;
+  if (q) u += `&q=${encodeURIComponent(q)}`;
+  if (ent) u += `&entity=${encodeURIComponent(ent)}`;
+  if (src) u += `&source=${encodeURIComponent(src)}`;
+  const r = await get(u);
+  if (!r.hits.length){ out.innerHTML='<div class="empty">no matches in this window</div>'; return; }
+  const pub = Object.entries(r.by_outlet_country||{}).sort((a,b)=>b[1]-a[1])
+    .map(([k,v])=>`<span class="chip">${k} ${v}</span>`).join('');
+  out.innerHTML = `<div class="card"><h3>RESULT PROFILE</h3>
+      <div class="kv"><b>returned</b><span>${r.returned}</span>
+      <b>by feed</b><span>${Object.entries(r.by_source).map(([k,v])=>k+' '+v).join(' · ')}</span>
+      <b>publisher origins</b><span>${pub||'structured feeds only — no independent publishers'}</span></div>
+      <div class="note">${r.caveat}</div></div>
+    <table><tr><th>WHEN</th><th>PROVENANCE</th><th>ITEM</th><th>REGION</th><th>SEV</th></tr>
+    ${hitRows(r.hits)}</table>`;
+}
+
+function verdictClass(v){
+  return v.startsWith('corrob')?'v-corroborated':v.startsWith('weakly')?'v-weakly':
+         v.startsWith('single')?'v-single':'v-structured';
+}
+
+async function doEntity(){
+  const name = document.getElementById('e-name').value.trim();
+  if (!name) return;
+  const days = document.getElementById('e-days').value;
+  const out = document.getElementById('entity-out');
+  out.className=''; out.innerHTML='<div class="load">profiling…</div>';
+  const [p, c, f] = await Promise.all([
+    get(`/api/entity/${encodeURIComponent(name)}?days=${days}`),
+    get(`/api/corroboration/${encodeURIComponent(name)}?hours=${days*24}`),
+    get(`/api/framing/${encodeURIComponent(name)}?days=${days}`)]);
+  if (p.status === 'no_events'){
+    out.innerHTML = `<div class="empty">${esc(p.entity)}: nothing in this window. ${esc(p.caveat)}</div>`;
+    return;
+  }
+  const max = Math.max(...p.timeline.map(t=>t.count), 1);
+  const spark = p.timeline.map(t=>
+    `<i style="height:${Math.max(2,t.count/max*100)}%" title="${t.iso}: ${t.count}"></i>`).join('');
+  const co = p.co_occurring.map(x=>
+    `<span class="chip" onclick="jump('${x.entity}')">${x.entity} ${x.events}</span>`).join('');
+  const pubs = Object.entries(c.publisher_countries).sort((a,b)=>b[1]-a[1])
+    .map(([k,v])=>`<span class="chip">${k} ${v}</span>`).join('') || 'none';
+  let framingHtml;
+  if (f.status === 'insufficient_coverage'){
+    framingHtml = `<div class="empty">${esc(f.caveat)} — have ${JSON.stringify(f.groups)}</div>`;
+  } else {
+    framingHtml = Object.entries(f.groups).map(([g,d])=>
+      `<div style="margin-bottom:6px"><b style="color:var(--dim)">${g}</b>
+       <span style="color:var(--dim)">(${d.documents} headlines)</span><br>
+       ${d.distinctive_terms.slice(0,10).map(t=>
+         `<span class="chip" title="${t.count} here vs ${t.count_elsewhere} elsewhere">${t.term}</span>`).join('')}
+       </div>`).join('') + `<div class="note">${f.caveat}</div>`;
+  }
+  out.innerHTML = `
+    <div class="grid2">
+      <div class="card"><h3>${esc(p.entity)} — ${p.events} MENTIONS / ${p.window_days}D</h3>
+        <div class="spark">${spark}</div>
+        <div class="kv">
+          <b>feeds</b><span>${Object.entries(p.sources).map(([k,v])=>k+' '+v).join(' · ')}</span>
+          <b>publisher countries</b><span>${pubs}</span>
+          <b>sourcing verdict</b><span><span class="verdict ${verdictClass(c.confidence)}">${c.confidence}</span></span>
+          <b>coverage tone</b><span>${p.tone.mean ?? 'n/a'} <span style="color:var(--dim)">(n=${p.tone.samples})</span></span>
+          <b>categories</b><span>${Object.entries(p.categories).map(([k,v])=>k+' '+v).join(' · ')}</span>
+        </div>
+        <div class="note">${p.caveat}</div></div>
+      <div class="card"><h3>CO-OCCURRING ENTITIES</h3>${co||'<span class="empty">none</span>'}
+        <h3 style="margin-top:14px">FRAMING BY PUBLISHER TYPE</h3>${framingHtml}</div>
+    </div>
+    <div class="card"><h3>HIGHEST SEVERITY</h3>
+      <table><tr><th>WHEN</th><th>PROVENANCE</th><th>ITEM</th><th>REGION</th><th>SEV</th></tr>
+      ${hitRows(p.top_events)}</table></div>
+    <div class="card"><h3>MOST RECENT</h3>
+      <table><tr><th>WHEN</th><th>PROVENANCE</th><th>ITEM</th><th>REGION</th><th>SEV</th></tr>
+      ${hitRows(p.latest)}</table></div>`;
+}
+
+function jump(entity){
+  document.getElementById('e-name').value = entity;
+  showTab('entity'); doEntity();
+}
+
+async function doCompare(){
+  const a = document.getElementById('c-a').value.trim();
+  const b = document.getElementById('c-b').value.trim();
+  if (!a || !b) return;
+  const days = document.getElementById('c-days').value;
+  const out = document.getElementById('compare-out');
+  out.className=''; out.innerHTML='<div class="load">comparing…</div>';
+  const r = await get(`/api/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}&days=${days}`);
+  const side = p => p.status === 'no_events'
+    ? `<div class="card"><h3>${esc(p.entity)}</h3><div class="empty">no events</div></div>`
+    : `<div class="card"><h3>${esc(p.entity)}</h3><div class="kv">
+        <b>mentions</b><span>${p.events}</span>
+        <b>feeds</b><span>${Object.entries(p.sources).map(([k,v])=>k+' '+v).join(' · ')}</span>
+        <b>publisher countries</b><span>${Object.keys(p.outlet_countries).join(', ')||'none'}</span>
+        <b>coverage tone</b><span>${p.tone.mean ?? 'n/a'} (n=${p.tone.samples})</span>
+        <b>top co-mentions</b><span>${p.co_occurring.slice(0,5).map(c=>c.entity).join(', ')||'-'}</span>
+        <b>peak severity</b><span>${p.severity_max?.toFixed?.(2) ?? '-'}</span></div></div>`;
+  out.innerHTML = `<div class="grid2">${side(r.a)}${side(r.b)}</div>
+    <div class="card"><h3>ITEMS MENTIONING BOTH — ${r.joint_count}</h3>
+      ${r.joint_events.length ? `<table><tr><th>WHEN</th><th>PROVENANCE</th><th>ITEM</th><th>REGION</th><th>SEV</th></tr>
+      ${hitRows(r.joint_events)}</table>` : '<div class="empty">no co-mentions in this window</div>'}
+      <div class="note">${r.caveat}</div></div>`;
+}
+
+async function doSpikes(){
+  const hours = document.getElementById('sp-hours').value;
+  const kind = document.getElementById('sp-kind').value;
+  const out = document.getElementById('spikes-out');
+  out.className=''; out.innerHTML='<div class="load">scanning…</div>';
+  const r = await get(`/api/spikes?hours=${hours}&kind=${kind}`);
+  if (!r.spikes.length){
+    out.innerHTML = `<div class="empty">nothing above ${r.threshold}× baseline.
+      Corpus-wide rate change was ${r.corpus_ratio}×, divided out.</div>`;
+    return;
+  }
+  out.innerHTML = `<div class="card"><h3>ATTENTION SPIKES</h3>
+    <table><tr><th>ENTITY</th><th>MENTIONS</th><th>PER HOUR</th><th>BASELINE/H</th><th>EXCESS</th></tr>
+    ${r.spikes.map(s=>`<tr>
+      <td><span class="chip" onclick="jump('${s.entity}')">${s.entity}</span></td>
+      <td>${s.recent_mentions}</td><td>${s.recent_per_hour}</td>
+      <td>${s.baseline_per_hour}</td>
+      <td style="color:var(--warm)">${s.new_entity?'NEW':s.excess_ratio+'×'}</td></tr>`).join('')}
+    </table><div class="note">${r.caveat}</div></div>`;
+}
+
+function md(text){
+  const rows = [];
+  for (let line of text.split('\n')){
+    line = esc(line)
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g,'<a href="$2" target="_blank" rel="noreferrer">$1</a>')
+      .replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')
+      .replace(/`([^`]+)`/g,'<code>$1</code>')
+      .replace(/(^|\s)\*([^*]+)\*/g,'$1<em>$2</em>');
+    if (/^### /.test(line)) rows.push(`<h3>${line.slice(4)}</h3>`);
+    else if (/^## /.test(line)) rows.push(`<h2>${line.slice(3)}</h2>`);
+    else if (/^# /.test(line)) rows.push(`<h1>${line.slice(2)}</h1>`);
+    else if (/^\|/.test(line)){
+      if (/^\|[\s\-|]+\|$/.test(line)) continue;
+      const cells = line.split('|').slice(1,-1);
+      rows.push(`<tr>${cells.map(c=>`<td>${c.trim()}</td>`).join('')}</tr>`);
+    }
+    else if (/^- /.test(line)) rows.push(`<div>• ${line.slice(2)}</div>`);
+    else if (line.trim()==='') rows.push('<div style="height:6px"></div>');
+    else rows.push(`<div>${line}</div>`);
+  }
+  // wrap consecutive table rows
+  return rows.join('\n').replace(/(<tr>[\s\S]*?<\/tr>\n?)+/g, m=>`<table>${m}</table>`);
+}
+
+async function doBrief(){
+  const entity = document.getElementById('b-entity').value.trim();
+  const days = document.getElementById('b-days').value;
+  const out = document.getElementById('brief-out');
+  out.className='md'; out.innerHTML='<div class="load">generating…</div>';
+  const u = `/api/brief?days=${days}` + (entity?`&entity=${encodeURIComponent(entity)}`:'');
+  briefText = await (await fetch(u)).text();
+  out.innerHTML = md(briefText);
+}
+
+function copyBrief(){
+  if (briefText) navigator.clipboard.writeText(briefText);
+}
+
+document.getElementById('q').addEventListener('keydown', e=>{ if(e.key==='Enter') doSearch(); });
+document.getElementById('e-name').addEventListener('keydown', e=>{ if(e.key==='Enter') doEntity(); });
+
+// Deep links: a query you can paste to a colleague, or bookmark as a standing
+// watch. ?tab=entity&entity=IRAN&days=7
+function fromUrl(){
+  const p = new URLSearchParams(location.search);
+  const tab = p.get('tab');
+  const days = p.get('days');
+  if (p.get('entity') && (!tab || tab === 'entity')){
+    document.getElementById('e-name').value = p.get('entity');
+    if (days) document.getElementById('e-days').value = days;
+    showTab('entity'); doEntity(); return;
+  }
+  if (tab) showTab(tab);
+  if (tab === 'search' && p.get('q')){
+    document.getElementById('q').value = p.get('q');
+    if (days) document.getElementById('s-days').value = days;
+    doSearch();
+  }
+  if (tab === 'compare' && p.get('a') && p.get('b')){
+    document.getElementById('c-a').value = p.get('a');
+    document.getElementById('c-b').value = p.get('b');
+    doCompare();
+  }
+  if (tab === 'spikes') doSpikes();
+  if (tab === 'brief'){
+    if (p.get('brief')) document.getElementById('b-entity').value = p.get('brief');
+    doBrief();
+  }
+}
+
+boot().then(fromUrl);
+</script>
