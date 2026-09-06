@@ -22,6 +22,30 @@ python3 -m venv --system-site-packages .venv
 .venv/bin/pip install -e .
 ```
 
+## Set up on another device
+
+```bash
+git clone https://github.com/sharoofhaneef/world-monitor.git
+cd world-monitor
+python3 -m venv --system-site-packages .venv
+.venv/bin/pip install -e .
+.venv/bin/worldmonitor backfill --hours 48
+```
+
+The repository is private, so the clone needs GitHub credentials on that machine —
+`gh auth login` followed by `gh auth setup-git`, or an SSH key.
+
+Nothing else has to travel with it. There are no API keys and no config file; the only
+machine-local state is `data/`, which is gitignored and entirely regenerable. `backfill`
+rebuilds the 48-hour baseline from GDELT's static 15-minute slices and the USGS 30-day
+feed, so a new checkout is one download from a working forecast rather than two days of
+waiting. Set `WORLDMONITOR_DATA` only if the store belongs somewhere other than the
+checkout.
+
+The two machines do not share a store. Each accumulates its own history, so their scores
+will disagree until both have a comparable window behind them — that is the honest
+outcome, not a sync bug.
+
 ## Use
 
 ```bash
