@@ -33,7 +33,16 @@ worldmonitor snapshot              # human summary of the published snapshot
 worldmonitor snapshot --full       # raw JSON (the sentinel contract)
 worldmonitor stats                 # store and collector health
 worldmonitor web --open            # bake + open the HTML dashboard
+worldmonitor escalate              # escalation axis: what kind of events, not how many
+worldmonitor migrate               # promote CAMEO fields out of raw into columns
+worldmonitor media --backfill      # fill the briefing's thumbnail cache
 ```
+
+`migrate` and `media --backfill` are repair paths, not part of the normal loop: the poller
+populates both going forward. Run `migrate` once after upgrading a database that predates
+the CAMEO columns, and `media --backfill` to give rows stored before the RSS collector
+extracted thumbnails a photo — it can only reach items the feed still lists, so it heals
+recent history and nothing older.
 
 ## Three front ends
 
@@ -46,7 +55,7 @@ cycle while the page reloads itself each minute. A served dashboard would have
 meant a second process, a port and another unit to babysit.
 
 `worldmonitor serve` runs the research console on `127.0.0.1:8788` — search,
-entity dossiers, side-by-side comparison, spike scan and brief generation over
+entity dossiers, side-by-side comparison, spike scan and dossier generation over
 the live store. Interactive querying cannot be baked, so this one is a real
 server; the dashboard stays static.
 
@@ -64,7 +73,7 @@ worldmonitor compare RUSSIA UKRAINE
 worldmonitor framing ISRAEL --axis outlet_kind
 worldmonitor spikes --hours 24
 worldmonitor leadlag --a entity=IRAN --b category=conflict,region=MIDDLE_EAST
-worldmonitor brief --entity SUDAN --days 7 -o sudan.md
+worldmonitor dossier --entity SUDAN --days 7 -o sudan.md   # `brief` still works
 worldmonitor serve                      # console at http://127.0.0.1:8788
 ```
 
@@ -90,7 +99,7 @@ does not also register SUDAN.
 | `framing` | which words each publisher group uses for the same subject (log-odds) |
 | `spikes` | who is running above their own baseline, corpus-change corrected |
 | `leadlag` | does one series lead another, at what lag, with what n |
-| `brief` | a written brief with evidence links and a limits section |
+| `dossier` | a written dossier with evidence links and a limits section (`brief` is kept as an alias) |
 
 **Corroboration is first-class.** Every entity view reports how many distinct
 publisher countries carried it, and grades the result `corroborated` /
@@ -176,8 +185,26 @@ hotspots[]  { region, combined, band, event_score, prior, trend_24h, drivers[] }
 anomalies[] { region, category, z, direction, confidence, weak, samples }
 forecasts[] { region, category, expected, interval, confidence, status }
 correlations[] { a, b, r, samples }
+escalation  { as_of, method, regions[], coverage, notes[] }   schema >= 2
+briefing    { cards[], certainty_vocabulary, generated_at }    schema >= 3
 regions{}, coverage{}, top_events_1h[], orbital
 ```
+
+`escalation` is the second scoring axis — what kind of events, not how many. Its
+`regions[].gdelt_attention_z` is GDELT-only volume and is not `posture.index`, and it
+carries its own `as_of` because it is scored on hourly buckets while the rest of the
+report uses 15-minute ones.
+
+`briefing` is a rendering of the blocks above, not a new measurement: every sentence is a
+template selected by the certainty fields those blocks already publish, and none of it is
+model-generated. Gate on `cards[].certainty` — `OBSERVED` is an instrument or agency
+report, `MEASURED` is a statistic with enough history behind it, `PROVISIONAL` means the
+arithmetic ran but the denominator, baseline or collection is too thin to lean on.
+`cards[].media_key` names a thumbnail in the local cache and is resolved to bytes only
+when the dashboard is baked; the snapshot never carries image data.
+
+New keys are additive and the version is bumped when one appears, so read
+`schema_version` as a floor (`>=`), never for equality.
 
 `posture.learning_mode` is true while baselines are still settling: scores are
 served, but alerting on them is not yet advised.

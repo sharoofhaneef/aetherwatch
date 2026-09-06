@@ -14,7 +14,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from . import CALLSIGN, __version__
-from .brief import entity_brief, situation_brief
+from .dossier import entity_dossier, situation_dossier
 from .config import CONFIG
 from .research import (compare, corroboration, entity_profile, framing,
                        lead_lag, search, series, spikes)
@@ -91,6 +91,12 @@ def api_compare(a: str, b: str, days: float = 7.0) -> dict:
     return compare(store(), a, b, days=days)
 
 
+@app.get("/api/escalation")
+def api_escalation() -> dict:
+    from .escalation import analyze_escalation
+    return analyze_escalation(store())
+
+
 @app.get("/api/spikes")
 def api_spikes(hours: float = 24.0, baseline_days: float = 7.0,
                kind: str = "country") -> dict:
@@ -123,10 +129,13 @@ def api_leadlag(a: str, b: str, days: float = 7.0, bucket_hours: float = 1.0,
                     bucket_hours=bucket_hours, max_lag=max_lag)
 
 
+# `/api/brief` is the name this shipped under and stays registered; the console
+# and any script written against it keep working.
+@app.get("/api/dossier", response_class=PlainTextResponse)
 @app.get("/api/brief", response_class=PlainTextResponse)
-def api_brief(entity: str | None = None, days: float = 2.0) -> str:
-    return (entity_brief(store(), entity, days=days) if entity
-            else situation_brief(store(), days=days, cfg=CONFIG))
+def api_dossier(entity: str | None = None, days: float = 2.0) -> str:
+    return (entity_dossier(store(), entity, days=days) if entity
+            else situation_dossier(store(), days=days, cfg=CONFIG))
 
 
 def serve(host: str = "127.0.0.1", port: int = 8788) -> None:

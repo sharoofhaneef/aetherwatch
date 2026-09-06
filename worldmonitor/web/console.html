@@ -114,19 +114,19 @@
 
   <section class="view" id="v-brief">
     <div class="bar">
-      <input id="b-entity" placeholder="entity (blank = situation brief)" style="width:280px">
+      <input id="b-entity" placeholder="entity (blank = situation dossier)" style="width:280px">
       <select id="b-days"><option value="1">24h</option><option value="2" selected>2d</option>
         <option value="7">7d</option></select>
       <button onclick="doBrief()">GENERATE</button>
       <button onclick="copyBrief()">COPY MARKDOWN</button>
     </div>
-    <div id="brief-out" class="md empty">a written brief with evidence links and an explicit limits section</div>
+    <div id="brief-out" class="md empty">a written dossier with evidence links and an explicit limits section</div>
   </section>
 </main>
 
 <script>
 const TABS = [["search","SEARCH"],["entity","ENTITY"],["compare","COMPARE"],
-              ["spikes","SPIKES"],["brief","BRIEF"]];
+              ["spikes","SPIKES"],["brief","DOSSIER"]];
 let briefText = "";
 
 document.getElementById('tabs').innerHTML = TABS.map(([id,label],i)=>
@@ -329,7 +329,7 @@ async function doBrief(){
   const days = document.getElementById('b-days').value;
   const out = document.getElementById('brief-out');
   out.className='md'; out.innerHTML='<div class="load">generating…</div>';
-  const u = `/api/brief?days=${days}` + (entity?`&entity=${encodeURIComponent(entity)}`:'');
+  const u = `/api/dossier?days=${days}` + (entity?`&entity=${encodeURIComponent(entity)}`:'');
   briefText = await (await fetch(u)).text();
   out.innerHTML = md(briefText);
 }

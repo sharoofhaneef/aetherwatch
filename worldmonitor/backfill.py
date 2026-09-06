@@ -30,7 +30,9 @@ def backfill_gdelt(store: Store, hours: int = 24,
             log(f"  slice {stamp} skipped: {type(exc).__name__}: {exc}")
             continue
         new = store.insert_events(events)
-        store.mark_slice(key)
+        # The stamp is the slice's own instant; retention keys on it, not on
+        # when this download happened.
+        store.mark_slice(key, gdelt._slice_ts(stamp))
         total += new
         log(f"  [{i}/{len(stamps)}] {stamp}: {len(events)} parsed, {new} new")
         time.sleep(pause_s)   # be a polite client of a free static endpoint

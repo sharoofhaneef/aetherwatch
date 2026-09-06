@@ -1,9 +1,15 @@
-"""Markdown intelligence brief.
+"""Markdown intelligence dossier.
 
-A search box answers questions you already thought to ask. A brief is the
+A search box answers questions you already thought to ask. A dossier is the
 written artefact: what moved, who is reporting it, how independently, and what
 the numbers will not support. Every claim carries its sample count, and the
 limits section is not optional — it is generated from the same data.
+
+Named `dossier` rather than `brief` to keep it distinct from `narrative.py`,
+which builds the snapshot's `briefing` cards. They are different products for
+different readers — this one is a document you ask for and keep, that one is a
+live panel regenerated every minute — and two things called "brief" in one
+codebase is a bug waiting for whoever reads it next.
 """
 
 from __future__ import annotations
@@ -34,7 +40,7 @@ def _evidence(hits: list[dict], limit: int = 6) -> list[str]:
     return out
 
 
-def entity_brief(store: Store, entity: str, days: float = 7.0) -> str:
+def entity_dossier(store: Store, entity: str, days: float = 7.0) -> str:
     p = entity_profile(store, entity, days=days)
     if p.get("status") == "no_events":
         return (f"# {entity} — no coverage\n\nNothing in the last {days:g} days. "
@@ -44,7 +50,7 @@ def entity_brief(store: Store, entity: str, days: float = 7.0) -> str:
     f = framing(store, entity, days=days)
 
     lines = [
-        f"# {entity} — {days:g}-day brief",
+        f"# {entity} — {days:g}-day dossier",
         "",
         f"*{CALLSIGN} {__version__} · generated {_iso(time.time())} · "
         f"{p['events']} mentions across {p['independent_sources']} feed types*",
@@ -86,7 +92,7 @@ def entity_brief(store: Store, entity: str, days: float = 7.0) -> str:
 
     lines += [
         "",
-        "## Limits of this brief",
+        "## Limits of this dossier",
         "",
         f"- {p['caveat']}",
         f"- {c['caveat']}",
@@ -97,14 +103,14 @@ def entity_brief(store: Store, entity: str, days: float = 7.0) -> str:
     return "\n".join(lines)
 
 
-def situation_brief(store: Store, days: float = 2.0,
+def situation_dossier(store: Store, days: float = 2.0,
                     cfg: Config = CONFIG) -> str:
     snap = read_snapshot(cfg) or {}
     posture = snap.get("posture", {})
     sp = spikes(store, hours=days * 24, baseline_days=7.0)
 
     lines = [
-        f"# Situation brief — {_iso(time.time())}",
+        f"# Situation dossier — {_iso(time.time())}",
         "",
         f"*{CALLSIGN} {__version__} · window {days:g}d · "
         f"{(snap.get('coverage') or {}).get('events_total', 0):,} events in store*",

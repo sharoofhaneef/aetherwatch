@@ -16,6 +16,13 @@ def _cmd_once(args) -> int:
     from .daemon import Daemon
     d = Daemon(CONFIG)
     d.sweep(force=True)
+    # Same order as Daemon.tick: harvest before the write, or a one-shot run
+    # publishes a briefing whose cards can never carry a photo.
+    from . import media
+    try:
+        media.harvest(d.store, CONFIG, log=print)
+    except Exception as exc:
+        print(f"media harvest failed: {type(exc).__name__}: {exc}")
     from .snapshot import write
     path = write(d.store, CONFIG)
     print(f"snapshot -> {path}")
@@ -156,6 +163,38 @@ def _cmd_spikes(args) -> int:
     return 0
 
 
+def _cmd_escalate(args) -> int:
+    from .escalation import analyze_escalation
+    r = analyze_escalation(Store(CONFIG))
+    if args.json:
+        return _print_json(r)
+    cov = r["coverage"]
+    print(f"escalation axis — {time.strftime('%Y-%m-%d %H:%MZ', time.gmtime(r['as_of']))}"
+          f" ({r['as_of_note']})")
+    print(f"{r['method']}\n")
+    print(f"  {'region':<12} {'quadrant':<30} {'esc_z':>6} {'att_z':>6}"
+          f" {'share':>7} {'base':>7} {'events':>7}")
+    for x in r["regions"]:
+        if x["status"] != "ok":
+            continue
+        att = "n/a" if x["gdelt_attention_z"] is None else f"{x['gdelt_attention_z']:.2f}"
+        flag = " weak" if x["weak"] else ""
+        print(f"  {x['region']:<12} {x['quadrant'] + flag:<30}"
+              f" {x['escalation_z']:>6.2f} {att:>6}"
+              f" {x['material_share']:>7.3f} {x['material_share_baseline']:>7.3f}"
+              f" {x['events_current']:>7}")
+    skipped = [x for x in r["regions"] if x["status"] != "ok"]
+    if skipped:
+        print("\n  not scored:")
+        for x in skipped:
+            print(f"    {x['region']:<12} {x['status']:<22} {x.get('note', '')}")
+    print(f"\n  {cov['hours_short_of_slices']}/{cov['hours_in_window']} hours in the"
+          f" window missed a GDELT slice; those hours are excluded from the volume axis")
+    for note in r["notes"]:
+        print(f"  - {note}")
+    return 0
+
+
 def _kv(spec: str) -> dict:
     out = {}
     for part in spec.split(","):
@@ -183,15 +222,15 @@ def _cmd_leadlag(args) -> int:
     return 0
 
 
-def _cmd_brief(args) -> int:
-    from .brief import entity_brief, situation_brief
+def _cmd_dossier(args) -> int:
+    from .dossier import entity_dossier, situation_dossier
     store = Store(CONFIG)
-    text = (entity_brief(store, args.entity, days=args.days) if args.entity
-            else situation_brief(store, days=args.days, cfg=CONFIG))
+    text = (entity_dossier(store, args.entity, days=args.days) if args.entity
+            else situation_dossier(store, days=args.days, cfg=CONFIG))
     if args.out:
         from pathlib import Path
         Path(args.out).expanduser().write_text(text)
-        print(f"brief -> {args.out}")
+        print(f"dossier -> {args.out}")
     else:
         print(text)
     return 0
@@ -214,6 +253,34 @@ def _cmd_index(args) -> int:
     return 0
 
 
+def _cmd_migrate(args) -> int:
+    """Promote the CAMEO fields out of `raw` into real columns.
+
+    Constructing the Store already adds any missing columns; this fills them in
+    for rows that predate them and then builds the indexes, in that order.
+    """
+    store = Store(CONFIG)
+    before = store.cameo_coverage()
+    print(f"gdelt rows: {before['gdelt_rows']}, populated: {before['populated']}")
+    n = store.backfill_cameo(log=print)
+    print(f"scanned {n} rows")
+    if store.cameo_coverage()["missing"]:
+        # Retention can recycle rowids under the watermark; heal by condition.
+        store.repair_cameo(log=print)
+    store.ensure_cameo_indexes()
+    after = store.cameo_coverage()
+    print(f"populated {after['populated']}/{after['gdelt_rows']} gdelt rows"
+          f" ({after['fraction']:.4f})")
+    if after["missing"]:
+        # A gap here means rows were inserted by an older process while the
+        # backfill ran. Say so rather than letting the escalation model average
+        # over half-populated buckets.
+        print(f"WARNING: {after['missing']} gdelt rows still unpopulated —"
+              f" re-run after restarting the poller")
+        return 1
+    return 0
+
+
 def _cmd_web(args) -> int:
     from .web import bake
     path = bake(Store(CONFIG), CONFIG)
@@ -223,6 +290,84 @@ def _cmd_web(args) -> int:
         subprocess.Popen(["xdg-open", str(path)],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True)
+    return 0
+
+
+def _cmd_media(args) -> int:
+    """Repair and fill the briefing's thumbnail cache.
+
+    Two separate jobs, because they fail for different reasons. `--backfill`
+    re-reads the live feeds and patches image URLs onto RSS rows that were
+    stored before the collector extracted them; it can only reach rows the feed
+    still lists, so it heals recent history and nothing older. The harvest then
+    downloads what is missing. Both are safe to re-run.
+    """
+    from . import media
+    from .collectors.base import as_batch, load_all, registry
+    store = Store(CONFIG)
+    if args.backfill:
+        load_all()
+        events = as_batch(registry()["rss"]()).events
+        pairs = [(e.uid, (e.raw or {}).get("image")) for e in events
+                 if (e.raw or {}).get("image")]
+        patched = store.set_rss_images(pairs)
+        print(f"feed carries {len(pairs)}/{len(events)} items with a photo;"
+              f" patched {patched} stored rows that had none")
+    fetched = media.harvest(store, CONFIG, limit=args.limit,
+                            hours=args.hours, log=print)
+    cached = list(media.media_dir(CONFIG).glob("*.jpg"))
+    total = sum(f.stat().st_size for f in cached)
+    wire = store.wire_events(time.time() - args.hours * 3600, limit=300)
+    with_url = sum(1 for e in wire if e.get("image"))
+    print(f"downloaded {fetched} this run")
+    print(f"cache: {len(cached)} thumbnails, {total / 1024:.0f} KB")
+    print(f"wire window {args.hours:g}h: {len(wire)} items,"
+          f" {with_url} carry a photo URL")
+    return 0
+
+
+def _cmd_series(args) -> int:
+    """List the observation registry, or print one series.
+
+    Reports an empty domain as empty rather than borrowing another domain's
+    proxy — four of the six domains have no source yet, and the output has to
+    say so plainly instead of implying coverage that does not exist.
+    """
+    store = Store(CONFIG)
+    if args.id:
+        rows = store.series_values(args.id, as_of=args.as_of)
+        if not rows:
+            print(f"no observations for {args.id!r}", file=sys.stderr)
+            return 1
+        meta = next((m for m in store.list_series() if m["series_id"] == args.id), {})
+        note = " (as-of, filtered on ingested)" if args.as_of else ""
+        print(f"{args.id} — {meta.get('label') or ''} [{meta.get('unit','?')}]{note}")
+        for ts, value in rows[-args.limit:]:
+            print(f"  {time.strftime('%Y-%m-%d %H:%MZ', time.gmtime(ts))}  {value:>14,.4f}")
+        print(f"  {len(rows)} points")
+        return 0
+
+    entries = store.list_series(domain=args.domain, source=args.source)
+    if args.json:
+        return _print_json({"series": entries,
+                            "coverage": store.observation_coverage()})
+    cov = store.observation_coverage()
+    print(f"{'series_id':<44}{'domain':<12}{'unit':<12}{'points':>7}  span")
+    for e in entries:
+        span = "—"
+        if e["points"] and e["first_ts"] is not None:
+            span = (f"{time.strftime('%m-%d %H:%MZ', time.gmtime(e['first_ts']))}"
+                    f" .. {time.strftime('%m-%d %H:%MZ', time.gmtime(e['last_ts']))}")
+        print(f"{e['series_id'][:43]:<44}{e['domain']:<12}{e['unit']:<12}"
+              f"{e['points']:>7}  {span}")
+    print()
+    for domain in ("financial", "market", "tech", "geopolitics",
+                   "military", "calamities"):
+        c = cov.get(domain)
+        if c:
+            print(f"  {domain:<13} {c['series']:>4} series, {c['points']:>7} points")
+        else:
+            print(f"  {domain:<13}    no series — this domain has no source yet")
     return 0
 
 
@@ -364,11 +509,14 @@ def main(argv: list[str] | None = None) -> int:
     p_ll.add_argument("--json", action="store_true")
     p_ll.set_defaults(fn=_cmd_leadlag)
 
-    p_br = sub.add_parser("brief", help="markdown intelligence brief")
-    p_br.add_argument("--entity", help="entity brief; omit for a situation brief")
+    # `brief` kept as an alias: it was the published name, and renaming a
+    # command out from under anyone's script is not worth the tidiness.
+    p_br = sub.add_parser("dossier", aliases=["brief"],
+                          help="markdown intelligence dossier")
+    p_br.add_argument("--entity", help="entity dossier; omit for a situation dossier")
     p_br.add_argument("--days", type=float, default=2.0)
     p_br.add_argument("-o", "--out")
-    p_br.set_defaults(fn=_cmd_brief)
+    p_br.set_defaults(fn=_cmd_dossier)
 
     p_serve = sub.add_parser("serve", help="run the research console (loopback only)")
     p_serve.add_argument("--host", default="127.0.0.1")
@@ -379,6 +527,36 @@ def main(argv: list[str] | None = None) -> int:
     p_idx.add_argument("--reconcile", action="store_true",
                        help="repair drift between events and the search index")
     p_idx.set_defaults(fn=_cmd_index)
+
+    sub.add_parser(
+        "migrate", help="promote CAMEO fields out of raw into columns"
+    ).set_defaults(fn=_cmd_migrate)
+
+    p_esc = sub.add_parser(
+        "escalate", help="escalation axis: what kind of events, not how many")
+    p_esc.add_argument("--json", action="store_true")
+    p_esc.set_defaults(fn=_cmd_escalate)
+
+    p_media = sub.add_parser(
+        "media", help="fill the briefing thumbnail cache")
+    p_media.add_argument("--backfill", action="store_true",
+                         help="patch image URLs onto RSS rows stored without one")
+    p_media.add_argument("--limit", type=int, default=40,
+                         help="max thumbnails to download this run")
+    p_media.add_argument("--hours", type=float, default=6.0,
+                         help="wire window to cover")
+    p_media.set_defaults(fn=_cmd_media)
+
+    p_ser = sub.add_parser(
+        "series", help="observation registry: prices, probabilities, indicators")
+    p_ser.add_argument("--id", help="print one series instead of the registry")
+    p_ser.add_argument("--domain", help="filter by domain")
+    p_ser.add_argument("--source", help="filter by collector")
+    p_ser.add_argument("--as-of", dest="as_of", type=float, default=None,
+                       help="epoch: what was known then (filters on ingested)")
+    p_ser.add_argument("--limit", type=int, default=20)
+    p_ser.add_argument("--json", action="store_true")
+    p_ser.set_defaults(fn=_cmd_series)
 
     p_snap = sub.add_parser("snapshot", help="show or dump the published snapshot")
     p_snap.add_argument("--full", action="store_true", help="dump raw JSON")

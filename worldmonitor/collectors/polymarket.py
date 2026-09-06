@@ -10,8 +10,8 @@ from __future__ import annotations
 import json
 import time
 
-from ..model import Event, stable_uid
-from .base import http_get, register
+from ..model import Event, Observation, Series, stable_uid
+from .base import Batch, http_get, register
 from .rss import region_from_text
 
 URL = (
@@ -48,11 +48,22 @@ def _prob(raw: str | list | None) -> float | None:
 
 
 @register("polymarket")
-def collect() -> list[Event]:
+def collect() -> Batch:
+    """Odds on named future events, as a series and as a display row.
+
+    The probability is emitted as an **observation** — that is what it is, and
+    the series is the data: a market's repricing over time is the whole signal,
+    and the hourly-bucketed event uid below throws it away by construction.
+    The Event is kept alongside purely so the existing feed, map and TUI panels
+    keep rendering; it is a display artefact, and its `severity` is the market's
+    own probability rather than any judgement of how bad the outcome would be.
+    """
     doc = http_get(URL, as_json=True)
     now = time.time()
     hour = int(now // 3600) * 3600
     out: list[Event] = []
+    obs: list[Observation] = []
+    series: list[Series] = []
     for m in doc if isinstance(doc, list) else []:
         question = (m.get("question") or "").strip()
         low = question.lower()
@@ -63,6 +74,13 @@ def collect() -> list[Event]:
         prob = _prob(m.get("outcomePrices"))
         if prob is None or not (0.02 <= prob <= 0.98):
             continue   # settled or near-settled markets carry no information
+        # Keyed on the market id, not on the question text: a question can be
+        # reworded by its author and the series must survive that.
+        series_id = f"polymarket:{m.get('id')}"
+        series.append(Series(series_id=series_id, source="polymarket",
+                             domain="market", unit="probability",
+                             label=question))
+        obs.append(Observation(series_id=series_id, ts=float(hour), value=prob))
         out.append(
             Event(
                 uid=stable_uid("polymarket", m.get("id"), hour),
@@ -80,4 +98,4 @@ def collect() -> list[Event]:
                      "end_date": m.get("endDate")},
             )
         )
-    return out
+    return Batch(out, observations=tuple(obs), series=tuple(series))

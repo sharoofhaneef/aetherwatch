@@ -16,13 +16,31 @@ from typing import Any
 from . import CALLSIGN, SNAPSHOT_SCHEMA_VERSION, __version__
 from .analyzer import analyze
 from .config import CONFIG, Config
+from .escalation import analyze_escalation
+from .narrative import build_briefing
 from .store import Store
 
 
 def build(store: Store, cfg: Config = CONFIG, now: float | None = None) -> dict[str, Any]:
     now = now or time.time()
     report = analyze(store, cfg, now)
+    # Scored on its own hourly grid, so it carries its own as_of rather than
+    # borrowing the 15-minute one above.
+    escalation = analyze_escalation(store, cfg, now)
     recent = store.events_since(now - 3600, limit=200)
+
+    # Briefing inputs. Physical feeds get a wider window than the wire: a
+    # hurricane does not stop being one because nobody re-filed in the last hour.
+    from . import media
+    wire = store.wire_events(now - 6 * 3600, limit=300)
+    for e in wire:
+        # Only a cached thumbnail earns a key. The snapshot carries the key and
+        # the source URL, never the image bytes — inlining a few hundred KB of
+        # base64 into the sentinel contract to decorate a UI is not a trade.
+        if e.get("image") and media.cache_path(media.key_for(e["image"]), cfg).exists():
+            e["media_key"] = media.key_for(e["image"])
+    physical = store.physical_events(now - 24 * 3600, limit=200)
+    briefing = build_briefing(report, escalation, physical, wire, now)
     # GDELT re-reports the same actor pair from many outlets, and its volume is
     # US-skewed, so a straight severity sort fills the feed with one region
     # saying the same thing five times. Dedupe on the actor/headline text and
@@ -68,6 +86,8 @@ def build(store: Store, cfg: Config = CONFIG, now: float | None = None) -> dict[
         "forecasts": report["forecasts"],
         "correlations": report["correlations"],
         "regions": report["regions"],
+        "escalation": escalation,
+        "briefing": briefing,
         "coverage": report["coverage"],
         "top_events_1h": feed[:40],
         "map_points": map_points,
@@ -76,6 +96,21 @@ def build(store: Store, cfg: Config = CONFIG, now: float | None = None) -> dict[
             "all numbers derive from this installation's persisted history",
             "forecasts with status != 'ok' carry no usable number by design",
             "posture.index is a relative dial, not an absolute danger measure",
+            "escalation is a second axis: what kind of events, not how many —"
+            " escalation.regions[].gdelt_attention_z is GDELT-only volume and is"
+            " not posture.index",
+            "escalation carries its own as_of: it is scored on hourly buckets,"
+            " the rest of the report on 15-minute ones",
+            "briefing is a rendering of the blocks above, not a new measurement:"
+            " every sentence is a template chosen by the certainty fields those"
+            " blocks already publish, and nothing in it is model-generated",
+            "briefing.cards[].certainty is the field to gate on — OBSERVED is a"
+            " sensor or agency report, MEASURED is a statistic with enough"
+            " history behind it, PROVISIONAL means the arithmetic ran but the"
+            " denominator, baseline or collection is too thin to lean on",
+            "briefing.cards[].media_key names a thumbnail in the local cache and"
+            " is resolved to bytes only when the dashboard is baked; the"
+            " snapshot never carries image data",
         ],
     }
 

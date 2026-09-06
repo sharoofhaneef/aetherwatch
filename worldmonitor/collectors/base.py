@@ -1,20 +1,55 @@
 """Collector plumbing: shared HTTP and the collector registry.
 
-A collector is a callable returning a list[Event]. It may raise; the daemon
-records the failure against that collector and continues with the rest.
+A collector is a callable returning a list[Event], or a Batch when it also has
+chunk markers to report. It may raise; the daemon records the failure against
+that collector and continues with the rest.
 """
 
 from __future__ import annotations
 
-from typing import Callable, Iterable
+from dataclasses import dataclass, field
+from typing import Callable, Iterable, Union
 
 import httpx
 
 from ..config import CONFIG
-from ..model import Event
+from ..model import Event, Observation, Series
 
-Collector = Callable[[], list[Event]]
+
+@dataclass(frozen=True)
+class Batch:
+    """What one collector run produced.
+
+    Most collectors just return a `list[Event]` and always will. A collector
+    that reads a discrete, addressable chunk of a source — GDELT publishes a
+    numbered export every 15 minutes — can also name the chunks it covered, so
+    the caller can record them in the store *after* the events are committed.
+
+    The ordering matters and is the reason this is not done inside the
+    collector: a marker written before the insert would survive events that
+    never landed, and a later backfill would skip that window as already
+    fetched. That is the failure the marker retention fix was about.
+    """
+
+    events: list[Event]
+    # (marker key, the instant the chunk covers) — the second is what retention
+    # keys on, since a chunk downloaded today can describe a moment weeks back.
+    slices: tuple[tuple[str, float | None], ...] = field(default=())
+    # Continuous measurements — prices, implied probabilities, rates. These go
+    # to the observations table, not to events: the series is the data, and
+    # event dedupe semantics would destroy the time dimension. Tuples, because
+    # a frozen dataclass cannot take a mutable default.
+    observations: tuple[Observation, ...] = field(default=())
+    series: tuple[Series, ...] = field(default=())
+
+
+Collector = Callable[[], Union[list[Event], Batch]]
 _REGISTRY: dict[str, Collector] = {}
+
+
+def as_batch(value: list[Event] | Batch) -> Batch:
+    """Normalize either collector return shape. Cheap, so call it everywhere."""
+    return value if isinstance(value, Batch) else Batch(list(value))
 
 
 def register(name: str) -> Callable[[Collector], Collector]:

@@ -1,3 +1,6 @@
+<meta charset="utf-8">
+<!-- Declared explicitly: loaded over file:// a browser falls back to a
+     legacy encoding, and every em-dash in the page renders as mojibake. -->
 <title>AETHERWATCH</title>
 <style>
   :root{
@@ -24,9 +27,13 @@
   }
   @keyframes sweep{from{top:-200px}to{top:100vh}}
 
-  .grid{display:grid; grid-template-columns:1fr 430px; grid-template-rows:64px 1fr 128px;
+  .grid{display:grid; grid-template-columns:minmax(0,1fr) 430px 430px;
+        grid-template-rows:64px 1fr 128px;
         height:100vh; gap:10px; padding:10px}
-  header{grid-column:1/3; display:flex; align-items:center; gap:24px;
+  /* The map is the only column that can give ground; the two reading columns
+     are sized for their content, not for what is left over. */
+  @media (max-width:1520px){ .grid{grid-template-columns:minmax(0,1fr) 400px 380px} }
+  header{grid-column:1/4; display:flex; align-items:center; gap:24px;
          border:1px solid var(--edge); background:var(--panel); padding:0 18px; position:relative}
   header::before{content:""; position:absolute; left:0; top:0; bottom:0; width:2px; background:var(--cyan);
                  box-shadow:0 0 14px var(--cyan)}
@@ -45,7 +52,8 @@
   .c3{bottom:6px;left:6px;border-right:0;border-top:0} .c4{bottom:6px;right:6px;border-left:0;border-top:0}
   .maplabel{position:absolute; bottom:8px; left:14px; color:var(--dim); font-size:10px; letter-spacing:.16em}
 
-  aside{display:flex; flex-direction:column; gap:10px; min-height:0}
+  aside{display:flex; flex-direction:column; gap:10px; min-height:0;
+        overflow:auto; scrollbar-width:thin}
   .panel{border:1px solid var(--edge); background:var(--panel); padding:10px 12px; min-height:0;
          display:flex; flex-direction:column}
   .panel h2{margin:0 0 8px; font-size:10px; letter-spacing:.28em; color:var(--cyan); font-weight:400}
@@ -54,6 +62,11 @@
   .gauge{display:flex; align-items:center; gap:16px}
   .gauge .num{font-size:34px; line-height:1}
   .gauge .lvl{font-size:12px; letter-spacing:.3em}
+
+  #escwrap{position:relative; height:172px}
+  #esc{width:100%; height:100%}
+  #esclegend{color:var(--dim); font-size:9.5px; letter-spacing:.1em; margin-top:6px; line-height:1.5}
+  #esclegend b{color:var(--ink); font-weight:400}
 
   table{width:100%; border-collapse:collapse; font-size:12px}
   td{padding:3px 0; white-space:nowrap}
@@ -74,7 +87,7 @@
   .dot{width:7px; height:7px; border-radius:50%; display:inline-block}
   .nofc{color:var(--elevated); font-size:11px}
 
-  footer{grid-column:1/3; border:1px solid var(--edge); background:var(--panel); overflow:hidden;
+  footer{grid-column:1/4; border:1px solid var(--edge); background:var(--panel); overflow:hidden;
          display:flex; flex-direction:column}
   .tickerhead{font-size:10px; letter-spacing:.28em; color:var(--cyan); padding:6px 12px 2px}
   .track{display:flex; gap:44px; white-space:nowrap; animation:crawl 90s linear infinite; padding:6px 0}
@@ -89,6 +102,36 @@
   #boot .big{font-size:42px; letter-spacing:.5em; color:var(--cyan); margin-bottom:22px;
              text-shadow:0 0 26px rgba(53,224,216,.5)}
   #boot .ln{color:#7fe9e2; font-size:13px; opacity:0}
+  /* ---------- briefing ----------
+     The numeric panels state values; this column states readings. Certainty is
+     carried by colour and by a chip on every card, never implied by tone: a
+     PROVISIONAL card has to look different from a MEASURED one at a glance, or
+     the prose does the arguing and the caveat loses. */
+  #brief{grid-column:3; grid-row:2}
+  .card{border-left:2px solid var(--dim); padding:0 0 0 10px; margin:0 0 14px}
+  .card:last-child{margin-bottom:0}
+  .card.OBSERVED{border-left-color:var(--nominal)}
+  .card.MEASURED{border-left-color:var(--cyan)}
+  .card.PROVISIONAL{border-left-color:var(--elevated)}
+  .card .meta{display:flex; align-items:center; gap:8px; margin-bottom:4px; flex-wrap:wrap}
+  .chip{font-size:9px; letter-spacing:.18em; padding:1px 6px; border:1px solid currentColor}
+  .card.OBSERVED .chip{color:var(--nominal)}
+  .card.MEASURED .chip{color:var(--cyan)}
+  .card.PROVISIONAL .chip{color:var(--elevated)}
+  .card .where{font-size:9px; letter-spacing:.16em; color:var(--dim)}
+  .card h3{margin:0 0 5px; font-size:13px; font-weight:400; line-height:1.35; color:var(--ink)}
+  .card p{margin:0 0 5px; font-size:11px; line-height:1.55; color:#9fb0c0}
+  .card p:last-child{margin-bottom:0}
+  .card .src{font-size:9px; letter-spacing:.14em; color:var(--dim); text-decoration:none}
+  .card .src:hover{color:var(--cyan)}
+  .card img{width:100%; max-height:120px; object-fit:cover; display:block;
+            margin:0 0 6px; border:1px solid var(--edge); filter:saturate(.75) contrast(1.05)}
+  .card.limits{border-left-color:var(--dim); opacity:.85}
+  .card.limits h3{color:var(--dim); font-size:11px; letter-spacing:.2em}
+  #briefvocab{font-size:9px; line-height:1.6; color:var(--dim); letter-spacing:.04em;
+              border-top:1px solid var(--edge); margin-top:10px; padding-top:8px}
+  #briefvocab b{color:#8fa4b6; font-weight:400}
+
   #boot .ln.on{opacity:1}
   #boot.done{opacity:0; pointer-events:none}
 </style>
@@ -134,15 +177,26 @@
       <h2>REGIONAL POSTURE</h2>
       <table id="regions"></table>
     </div>
-    <div class="panel scroll" style="flex:1 1 auto">
+    <div class="panel" style="flex:0 0 auto">
+      <h2>ESCALATION AXIS — MIX vs VOLUME</h2>
+      <div id="escwrap"><canvas id="esc"></canvas></div>
+      <div id="esclegend"></div>
+    </div>
+    <div class="panel scroll" style="flex:1 1 190px; min-height:190px">
       <h2>SIGNALS</h2>
       <div id="signals"></div>
     </div>
-    <div class="panel" style="flex:0 0 auto">
+    <div class="panel" style="flex:0 0 auto; overflow:visible">
       <h2>FEED STATUS</h2>
       <div id="feeds"></div>
     </div>
   </aside>
+
+  <section class="panel scroll" id="brief">
+    <h2>BRIEFING</h2>
+    <div id="briefcards"></div>
+    <div id="briefvocab"></div>
+  </section>
 
   <footer>
     <div class="tickerhead">LIVE FEED — LAST HOUR</div>
@@ -153,9 +207,13 @@
 
 <script type="application/json" id="snapshot-data">__SNAPSHOT__</script>
 <script type="application/json" id="coast-data">__COAST__</script>
+<script type="application/json" id="media-data">__MEDIA__</script>
 <script>
 const DATA  = JSON.parse(document.getElementById('snapshot-data').textContent);
 const COAST = JSON.parse(document.getElementById('coast-data').textContent);
+// Thumbnails are inlined at bake time and exist only in this page, never in
+// snapshot.json. A card whose key is absent simply renders without a photo.
+const MEDIA = JSON.parse(document.getElementById('media-data').textContent);
 
 // Palette mirrors CATEGORY_STYLE in tui.py so both surfaces agree on meaning.
 const CAT = {
@@ -248,20 +306,42 @@ const TOP = (DATA.top_events_1h || [])
               label: (e.title.split('@')[0] || e.title).trim().slice(0, 34).toUpperCase()}));
 
 function reticles(t){
-  ctx.font = '10px var(--mono)';
-  const placed = [];        // label boxes already drawn, for collision avoidance
+  // `var(--mono)` never resolves inside a canvas font string — canvas does not
+  // read CSS custom properties — so the old value silently stuck and
+  // measureText was sizing the wrong face.
+  ctx.font = '10px "JetBrains Mono","DejaVu Sans Mono",monospace';
+  const r0 = 11;
+  // Seeded with the marker discs, so a label can never be placed over another
+  // event's reticle: that is how a whole marker used to disappear.
+  const placed = TOP.map(m => {
+    const x = px(m.x), y = py(m.y);
+    return {x0: x - r0 - 2, x1: x + r0 + 2, y0: y - r0 - 2, y1: y + r0 + 2};
+  });
   for (const m of TOP){
     const x = px(m.x), y = py(m.y);
-    let ly = y - 13;
-    // Two events in the same city would print on top of each other; nudge
-    // each label clear of the ones already down.
-    for (let guard = 0; guard < 8; guard++){
-      const clash = placed.some(q => Math.abs(q.x - x) < 190 && Math.abs(q.y - ly) < 13);
-      if (!clash) break;
-      ly -= 15;
+    const w = ctx.measureText(m.label).width;
+    // Collision is tested on the box that actually gets painted. The previous
+    // version compared marker positions against a fixed 190px guess, so two
+    // markers 200px apart still printed 200px-wide labels through each other —
+    // which is exactly what the cluster over North America was doing.
+    const cands = [];
+    for (const side of [1, -1])
+      for (const dy of [-13, -28, -43, -58, 13, 28, 43]) cands.push({side, ly: y + dy});
+    const boxFor = c => {
+      const bx = c.side > 0 ? x + r0 + 16 : x - r0 - 16 - (w + 6);
+      return {x0: bx, x1: bx + w + 6, y0: c.ly - 9, y1: c.ly + 4};
+    };
+    let pick = null, box = null;
+    for (const c of cands){
+      const b = boxFor(c);
+      if (b.x0 < 2 || b.x1 > W - 2 || b.y0 < 2 || b.y1 > H - 2) continue;
+      if (placed.some(q => b.x0 < q.x1 && b.x1 > q.x0 && b.y0 < q.y1 && b.y1 > q.y0)) continue;
+      pick = c; box = b; break;
     }
-    placed.push({x, y: ly});
-    const r = 11 + Math.sin(t / 700) * 1.5;
+    // Every candidate clashed. Drawing it anyway would put text over a marker,
+    // so the reticle is drawn bare and the name is dropped: an unlabelled mark
+    // is honest, a hidden mark is not.
+    const r = r0 + Math.sin(t / 700) * 1.5;
     ctx.strokeStyle = m.c; ctx.globalAlpha = .75; ctx.lineWidth = 1;
     ctx.beginPath();
     for (let a = 0; a < 4; a++){
@@ -269,14 +349,20 @@ function reticles(t){
       ctx.arc(x, y, r, s0, s1); ctx.moveTo(x + r * Math.cos(s1 + 0.9), y + r * Math.sin(s1 + 0.9));
     }
     ctx.stroke();
-    const w = ctx.measureText(m.label).width;
+    if (!pick) continue;
+    placed.push(box);
+    const ly = pick.ly, right = pick.side > 0;
+    // Leader line, so a nudged label still reads as belonging to its marker.
     ctx.globalAlpha = .5;
-    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + r + 14, ly + 3);
-    ctx.lineTo(x + r + 20 + w, ly + 3); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x + (right ? r : -r), y);
+    ctx.lineTo(right ? box.x0 : box.x1, ly + 3);
+    ctx.lineTo(right ? box.x1 : box.x0, ly + 3);
+    ctx.stroke();
     ctx.globalAlpha = .30; ctx.fillStyle = '#02060a';
-    ctx.fillRect(x + r + 16, ly - 9, w + 6, 13);
+    ctx.fillRect(box.x0, box.y0, w + 6, 13);
     ctx.globalAlpha = .95; ctx.fillStyle = m.c;
-    ctx.fillText(m.label, x + r + 19, ly);
+    ctx.fillText(m.label, box.x0 + 3, ly);
   }
   ctx.globalAlpha = 1;
 }
@@ -321,6 +407,160 @@ function renderRegions(){
     </tr>`;
   }).join('');
   document.getElementById('regions').innerHTML = rows;
+}
+
+// Escalation scatter: x = GDELT volume deviation, y = mix rotation toward
+// material conflict. The upper-left cell is the one the volume-only posture
+// index structurally cannot reach, so it gets the loud colour.
+function renderEscalation(){
+  const esc = DATA.escalation || {};
+  const rows = (esc.regions || []).filter(r => r.status === 'ok');
+  const cv = document.getElementById('esc');
+  const legend = document.getElementById('esclegend');
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+
+  if (!rows.length){
+    g.fillStyle = '#63798c'; g.font = '11px var(--mono)';
+    g.fillText('no region has both a denominator and a baseline yet', 10, h / 2);
+    legend.innerHTML = '';
+    return;
+  }
+
+  // Symmetric axes around zero so the quadrant lines sit where z = 0.
+  const zs = rows.map(r => [r.gdelt_attention_z == null ? 0 : r.gdelt_attention_z,
+                            r.escalation_z]);
+  const lim = Math.max(2.2, ...zs.flat().map(v => Math.abs(v) * 1.15));
+  const pad = 22;
+  const X = z => pad + (z + lim) / (2 * lim) * (w - pad - 8);
+  const Y = z => (h - pad) - (z + lim) / (2 * lim) * (h - pad - 10);
+
+  // quadrant wash: only the escalating-quietly cell is tinted.
+  g.fillStyle = 'rgba(255,59,71,.07)';
+  g.fillRect(X(-lim), Y(lim), X(1) - X(-lim), Y(1) - Y(lim));
+
+  g.strokeStyle = 'rgba(99,121,140,.35)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(X(0), Y(lim)); g.lineTo(X(0), Y(-lim));
+  g.moveTo(X(-lim), Y(0)); g.lineTo(X(lim), Y(0)); g.stroke();
+  g.setLineDash([3, 3]); g.strokeStyle = 'rgba(53,224,216,.30)';
+  g.beginPath(); g.moveTo(X(-lim), Y(1)); g.lineTo(X(lim), Y(1));
+  g.moveTo(X(1), Y(lim)); g.lineTo(X(1), Y(-lim)); g.stroke();
+  g.setLineDash([]);
+
+  g.fillStyle = '#63798c'; g.font = '9px var(--mono)';
+  g.fillText('ESCALATION z', 4, 10);
+  g.fillText('GDELT VOLUME z', w - 86, h - 6);
+
+  // Regions cluster tightly on both axes, so an unnudged label sits on top of
+  // the next region's marker and hides it. Highest escalation is labelled
+  // first and keeps its slot; later ones step away.
+  g.font = '9px var(--mono)';
+  const placed = [];
+  for (const r of rows){
+    const unknown = r.gdelt_attention_z == null;
+    const x = X(unknown ? 0 : r.gdelt_attention_z), y = Y(r.escalation_z);
+    const col = r.escalation_z >= 1 ? '#ff3b47'
+              : (r.escalation_z <= -1 ? '#4fc3ff' : '#3fe08a');
+    g.globalAlpha = r.weak ? 0.45 : 1;
+    g.beginPath(); g.arc(x, y, r.weak ? 3 : 4.5, 0, 6.2832);
+    g.fillStyle = col; g.fill();
+    if (unknown){
+      // Volume could not be read; say so instead of pinning it to zero silently.
+      g.strokeStyle = col; g.setLineDash([2, 2]);
+      g.beginPath(); g.arc(x, y, 8, 0, 6.2832); g.stroke(); g.setLineDash([]);
+    }
+
+    const text = r.region.replace(/_/g, ' ');
+    const tw = g.measureText(text).width;
+    // Flip to the left of the marker when the label would leave the panel.
+    let lx = (x + 9 + tw > w - 4) ? x - 9 - tw : x + 9;
+    let ly = y + 3;
+    for (let tries = 0; tries < 8; tries++){
+      const hit = placed.some(b => Math.abs(b.y - ly) < 10
+                                   && lx < b.x + b.w + 3 && b.x < lx + tw + 3);
+      if (!hit) break;
+      ly += (ly > h / 2) ? -11 : 11;
+    }
+    placed.push({x: lx, y: ly, w: tw});
+    if (Math.abs(ly - (y + 3)) > 4){
+      // Leader line, so a nudged label still reads as belonging to its marker.
+      g.strokeStyle = 'rgba(99,121,140,.5)';
+      g.beginPath(); g.moveTo(x, y); g.lineTo(lx < x ? lx + tw + 2 : lx - 2, ly - 3);
+      g.stroke();
+    }
+    g.fillStyle = '#dbe7f0';
+    g.fillText(text, lx, ly);
+  }
+  g.globalAlpha = 1;
+
+  const quiet = rows.filter(r => r.quadrant === 'escalating_quietly');
+  const cov = esc.coverage || {};
+  legend.innerHTML =
+    `<b>${quiet.length}</b> region(s) escalating with volume flat or falling` +
+    (quiet.length ? ` — <b>${quiet.map(r => r.region.replace(/_/g,' ')).join(', ')}</b>` : '') +
+    `<br>y = material-conflict share vs its own 48h baseline · x = GDELT volume only` +
+    `<br>dimmed = thin denominator · ringed = hour not fully collected` +
+    `<br>${cov.hours_short_of_slices || 0}/${cov.hours_in_window || 0} hours missed a GDELT slice`;
+}
+
+/* ---------- briefing ---------- */
+// Feed text is untrusted: headlines arrive from RSS and actor names from GDELT,
+// and both reach this page as markup if concatenated raw.
+const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// Escaping keeps a URL from breaking out of the attribute; it does not stop a
+// javascript: one. Feed items supply these hrefs, so hold them to the same
+// scheme allowlist media.fetch applies before it downloads anything.
+const safeUrl = u => /^https?:\/\//i.test(String(u == null ? '' : u)) ? esc(u) : '';
+
+const REGION_LABEL = {
+  GLOBAL:'GLOBAL', N_AMERICA:'N AMERICA', S_AMERICA:'S AMERICA', EUROPE:'EUROPE',
+  MIDDLE_EAST:'MIDDLE EAST', AFRICA:'AFRICA', C_ASIA:'C ASIA', S_ASIA:'S ASIA',
+  E_ASIA:'E ASIA', SE_ASIA:'SE ASIA', OCEANIA:'OCEANIA', OCEAN:'OCEAN', POLAR:'POLAR'
+};
+
+function renderBriefing(){
+  const brief = DATA.briefing || {};
+  const cards = brief.cards || [];
+  const host = document.getElementById('briefcards');
+  if (!cards.length){
+    host.innerHTML = '<p style="color:var(--dim);font-size:11px">no briefing in this snapshot</p>';
+    return;
+  }
+  host.innerHTML = cards.map(c => {
+    const cls = [c.certainty || '', c.kind === 'limits' ? 'limits' : ''].join(' ').trim();
+    const img = c.media_key && MEDIA[c.media_key]
+      ? `<img src="${MEDIA[c.media_key]}" alt="">` : '';
+    // The outlet is part of the claim, not decoration: an OBSERVED headline is
+    // observed by somebody, and the reader is entitled to know who.
+    const where = [c.region ? REGION_LABEL[c.region] || c.region : '', c.outlet || '']
+      .filter(Boolean).join(' // ');
+    const href = safeUrl(c.url);
+    const src = href
+      ? `<a class="src" href="${href}" target="_blank" rel="noopener">SOURCE ↗</a>` : '';
+    return `<div class="card ${cls}">
+      <div class="meta">
+        <span class="chip">${esc(c.certainty || '')}</span>
+        ${where ? `<span class="where">${esc(where)}</span>` : ''}
+      </div>
+      ${img}
+      <h3>${esc(c.headline || '')}</h3>
+      ${(c.body || []).map(b => `<p>${esc(b)}</p>`).join('')}
+      ${src}
+    </div>`;
+  }).join('');
+
+  // The vocabulary is printed on the page rather than assumed, because the
+  // chips are only honest if the reader can see what each one commits to.
+  const vocab = brief.certainty_vocabulary || {};
+  document.getElementById('briefvocab').innerHTML =
+    Object.keys(vocab).map(k => `<b>${esc(k)}</b> — ${esc(vocab[k])}`).join('<br>')
+    + '<br><br>every sentence above is a template selected by the certainty fields'
+    + ' in this snapshot; none of it is model-generated.';
 }
 
 function renderSignals(){
@@ -425,7 +665,7 @@ function boot(){
 }
 
 window.addEventListener('resize', resize);
-resize(); renderPosture(); renderRegions(); renderSignals(); renderTicker(); renderLegend(); renderFeeds(); renderNote();
+resize(); renderPosture(); renderRegions(); renderEscalation(); renderBriefing(); renderSignals(); renderTicker(); renderLegend(); renderFeeds(); renderNote();
 clock(); setInterval(clock, 1000);
 requestAnimationFrame(frame);
 boot();

@@ -6,7 +6,8 @@ import time
 import traceback
 from typing import Callable
 
-from .collectors.base import load_all, registry
+from . import media
+from .collectors.base import as_batch, load_all, registry
 from .config import CONFIG, Config
 from .snapshot import build as build_snapshot, write as write_snapshot
 from .web import bake as bake_dashboard
@@ -36,11 +37,30 @@ class Daemon:
             interval = self.cfg.collector_intervals_s.get(name, 600)
             self._next_run[name] = now + interval
             try:
-                events = fn()
-                new = self.store.insert_events(events)
+                batch = as_batch(fn())
+                new = self.store.insert_events(batch.events)
+                # Registry before values, so a series_id in `observations`
+                # always has an entry describing what it means.
+                self.store.register_series(batch.series)
+                appended = self.store.insert_observations(batch.observations)
                 self.store.record_collector(name, True, new)
                 results[name] = new
-                self.log(f"collector {name}: {len(events)} fetched, {new} new")
+                detail = f"{len(batch.events)} fetched, {new} new"
+                if batch.observations:
+                    detail += (f", {appended}/{len(batch.observations)}"
+                               f" observations appended")
+                self.log(f"collector {name}: {detail}")
+                # After the insert and after the success is recorded, both
+                # deliberately. A marker written first could outlive events that
+                # never landed; a marker that fails to write must not make a
+                # collection that did land look like a failure. Missing a marker
+                # costs one re-fetch, and inserts dedupe on uid.
+                for key, slice_ts in batch.slices:
+                    try:
+                        self.store.mark_slice(key, slice_ts)
+                    except Exception as exc:
+                        self.log(f"slice marker {key} not recorded:"
+                                 f" {type(exc).__name__}: {exc}")
             except Exception as exc:
                 detail = f"{type(exc).__name__}: {exc}"
                 self.store.record_collector(name, False, 0, detail)
@@ -51,6 +71,14 @@ class Daemon:
 
     def tick(self) -> dict[str, int]:
         results = self.sweep()
+        # Ahead of the snapshot, so a thumbnail cached this cycle is one the
+        # briefing can key on now instead of a minute later. Bounded per sweep
+        # and never fatal: a briefing card without a photo is the normal case,
+        # not a failure.
+        try:
+            media.harvest(self.store, self.cfg, log=self.log)
+        except Exception as exc:
+            self.log(f"media harvest failed: {type(exc).__name__}: {exc}")
         write_snapshot(self.store, self.cfg)
         try:
             bake_dashboard(self.store, self.cfg)
@@ -62,6 +90,11 @@ class Daemon:
             self._last_prune = now
             if removed:
                 self.log(f"retention: pruned {removed} events")
+            # Cached thumbnails outlive nothing: the briefing only ever shows
+            # the last few hours of wire, so anything older is dead weight.
+            dropped = media.prune(self.cfg)
+            if dropped:
+                self.log(f"retention: dropped {dropped} cached thumbnails")
         return results
 
     def run(self, cycles: int | None = None) -> None:

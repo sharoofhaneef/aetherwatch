@@ -15,7 +15,7 @@ import zipfile
 from datetime import datetime, timedelta, timezone
 
 from ..model import Event, stable_uid
-from .base import clamp, http_get, register
+from .base import Batch, clamp, http_get, register
 
 LASTUPDATE_URL = "http://data.gdeltproject.org/gdeltv2/lastupdate.txt"
 SLICE_URL = "http://data.gdeltproject.org/gdeltv2/{stamp}.export.CSV.zip"
@@ -165,7 +165,16 @@ def slice_stamps(hours: int, end: datetime | None = None) -> list[str]:
 
 
 @register("gdelt")
-def collect() -> list[Event]:
+def collect() -> Batch:
+    """Fetch whatever export `lastupdate.txt` is currently pointing at.
+
+    Only the newest slice is exposed, so a run that lands late skips one
+    entirely — the poller genuinely misses slices, and hours holding 4, 3 and 1
+    have all been observed. Naming the slice here lets the store record which
+    ones were actually collected, so a later backfill refills the gaps instead
+    of re-downloading everything the poller already has.
+    """
     url, stamp = latest_slice_url()
     blob = http_get(url).content
-    return _parse_slice(blob, stamp)
+    return Batch(_parse_slice(blob, stamp),
+                 slices=((f"gdelt:{stamp}", _slice_ts(stamp)),))

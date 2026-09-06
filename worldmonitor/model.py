@@ -125,6 +125,36 @@ class Event:
         return asdict(self)
 
 
+@dataclass(frozen=True)
+class Observation:
+    """One value of a named series at an instant.
+
+    Deliberately not an Event. There is no uid because there is nothing to
+    dedupe against — the series is identified by `series_id` and the instant by
+    `ts`. There is no severity because a price is not a danger level, and no
+    lat/lon because a value has no location.
+
+    `ts` is the instant the value describes. `ingested` is set by the store when
+    the row lands, so a caller cannot fabricate one and no reader can be handed
+    a value before it was known.
+    """
+
+    series_id: str
+    ts: float
+    value: float
+
+
+@dataclass(frozen=True)
+class Series:
+    """Registry entry describing what a series_id means."""
+
+    series_id: str
+    source: str
+    domain: str          # financial|market|tech|geopolitics|military|calamities
+    unit: str            # usd|probability|percent|count|index
+    label: str | None = None
+
+
 def stable_uid(*parts: Any) -> str:
     """Deterministic short id from source-native identifying parts."""
     joined = "|".join("" if p is None else str(p) for p in parts)

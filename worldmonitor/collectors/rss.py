@@ -90,6 +90,24 @@ def _ts(entry) -> float:
     return time.time()
 
 
+def _image(entry) -> str | None:
+    """First usable thumbnail on an entry.
+
+    Roughly half of the configured outlets ship one (BBC, Guardian, Sky, ABC AU,
+    France 24 do; NPR, DW, Euronews, Moscow Times do not), so the briefing has
+    to render cards without a photo as the normal case, not the exception.
+    """
+    for field in ("media_thumbnail", "media_content"):
+        for m in (entry.get(field) or []):
+            url = m.get("url")
+            if url:
+                return url
+    for link in (entry.get("links") or []):
+        if link.get("rel") == "enclosure" and "image" in (link.get("type") or ""):
+            return link.get("href")
+    return None
+
+
 @register("rss")
 def collect() -> list[Event]:
     out: list[Event] = []
@@ -124,7 +142,8 @@ def collect() -> list[Event]:
                     raw={"feed": name,
                          "outlet_country": feed_source.country,
                          "outlet_kind": feed_source.kind,
-                         "outlet_region": feed_source.region},
+                         "outlet_region": feed_source.region,
+                         "image": _image(entry)},
                 )
             )
     if errors and not out:
