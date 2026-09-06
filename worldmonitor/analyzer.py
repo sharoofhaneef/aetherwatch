@@ -114,7 +114,16 @@ def analyze(store: Store | None = None, cfg: Config = CONFIG,
     now = now or time.time()
     bucket_s = cfg.bucket_minutes * 60
     series, edges = build_series(store, cfg, now, known_at)
-    buckets_observed = len(edges)
+    # Two different quantities, and conflating them was reporting window length
+    # as confidence — the standing rule this project keeps re-learning.
+    # `buckets_in_window` is the size of the grid, fixed by the window
+    # arithmetic; it is 193 for a 48h/15min window whether the database holds
+    # 69,000 events or none. `buckets_populated` is how many of them anything
+    # actually landed in. Maturity must key on the second.
+    buckets_in_window = len(edges)
+    buckets_populated = len(
+        {i for s in series.values() for i, c in enumerate(s.counts) if c}
+    )
     as_of = float(edges[-1] + cfg.bucket_minutes * 60) if edges else now
 
     anomalies: list[dict] = []
@@ -177,10 +186,11 @@ def analyze(store: Store | None = None, cfg: Config = CONFIG,
     forecasts = [f for f in forecasts if f["status"] == "ok"]
     forecasts.sort(key=lambda f: -f["expected"])
 
-    posture, region_scores = _posture(series, region_roll, buckets_observed, cfg, edges)
+    posture, region_scores = _posture(series, region_roll, buckets_populated, cfg, edges)
     for region, detail in region_scores.items():
         region_roll.setdefault(region, {}).update(detail)
-    coverage = _coverage(store, buckets_observed, edges, cfg, known_at)
+    coverage = _coverage(store, buckets_in_window, buckets_populated, edges, cfg,
+                         known_at)
 
     hotspots = [
         {"region": region, **{k: v for k, v in detail.items() if k != "categories"}}
@@ -363,7 +373,7 @@ def _event_score(region_series: list[Series], idx: int, span: int,
     return score, drivers
 
 
-def _posture(series: dict, region_roll: dict, buckets_observed: int,
+def _posture(series: dict, region_roll: dict, buckets_populated: int,
              cfg: Config, edges: list[int]) -> tuple[dict, dict]:
     """Global posture plus per-region combined scores.
 
@@ -426,8 +436,8 @@ def _posture(series: dict, region_roll: dict, buckets_observed: int,
         index = 0.0
 
     expected_buckets = cfg.baseline_hours * 60 / cfg.bucket_minutes
-    maturity = min(1.0, buckets_observed / expected_buckets)
-    learning = maturity < 0.5 or buckets_observed < cfg.min_buckets_for_forecast
+    maturity = min(1.0, buckets_populated / expected_buckets)
+    learning = maturity < 0.5 or buckets_populated < cfg.min_buckets_for_forecast
 
     drivers = []
     for region, d in ranked[:5]:
@@ -496,8 +506,8 @@ def _pearson(xs: list[int], ys: list[int]) -> float | None:
     return num / (dx * dy)
 
 
-def _coverage(store: Store, buckets_observed: int, edges: list[int],
-              cfg: Config, known_at: float | None = None) -> dict:
+def _coverage(store: Store, buckets_in_window: int, buckets_populated: int,
+              edges: list[int], cfg: Config, known_at: float | None = None) -> dict:
     totals = store.totals(known_at)
     span_h = 0.0
     if totals["first_ts"] and totals["last_ts"]:
@@ -506,7 +516,10 @@ def _coverage(store: Store, buckets_observed: int, edges: list[int],
         "events_total": totals["events"],
         "by_source": totals["by_source"],
         "history_span_hours": round(span_h, 2),
-        "buckets_in_window": buckets_observed,
+        "buckets_in_window": buckets_in_window,
+        # How many of those hold anything. The gap between the two is the
+        # difference between a settled baseline and an empty grid.
+        "buckets_populated": buckets_populated,
         "first_event_ts": totals["first_ts"],
         "last_event_ts": totals["last_ts"],
         # Collector health is current state with no history behind it, so it

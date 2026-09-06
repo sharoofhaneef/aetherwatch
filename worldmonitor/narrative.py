@@ -108,9 +108,25 @@ def _verdict_card(report: dict) -> dict:
             f"The largest single contributor is {_region(d['region'])}, where "
             f"{_cat(d['category'])} is running {_sigma(d['z'])} its own 48-hour baseline."
         )
+    # The top-line card is the one most likely to be read and was the only card
+    # asserting MEASURED unconditionally. A posture computed while the baselines
+    # are still settling is the textbook PROVISIONAL case — the arithmetic ran,
+    # the history did not earn it — and the card has to say so in the vocabulary
+    # the page publishes, not only in a field further down the document.
+    provisional = bool(posture.get("learning_mode"))
+    if provisional:
+        maturity = posture.get("baseline_maturity")
+        body.insert(0, (
+            f"Baselines are still settling — {maturity:.0%} of the 48-hour window "
+            f"has data behind it — so this number is served but should not be "
+            f"alerted on."
+        ) if isinstance(maturity, (int, float)) else (
+            "Baselines are still settling, so this number is served but should "
+            "not be alerted on."
+        ))
     return {
         "kind": "verdict",
-        "certainty": MEASURED,
+        "certainty": PROVISIONAL if provisional else MEASURED,
         "headline": f"Global posture: {level} ({index})",
         "body": body,
         "evidence": {"index": index, "level": level,

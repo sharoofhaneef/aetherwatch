@@ -342,6 +342,39 @@ raised on Windows after baking correctly. It now dispatches per platform and tre
 as non-fatal — a dashboard that bakes and then dies on the convenience flag is a worse
 outcome than one that prints its path.
 
+**Two fabricated-confidence bugs, found by looking at the replay in a browser 2026-09-06.**
+Rendering a forced replay of an empty corpus put both on screen at once, which is the
+argument for looking at a surface rather than asserting it works from the JSON.
+
+1. **`posture.learning_mode` could never be true.** `buckets_observed` was `len(edges)` —
+   the size of the bucket grid, fixed at 193 by the 48h/15min window arithmetic and
+   identical whether the database holds 69,000 events or zero. So
+   `maturity = buckets_observed / expected_buckets` was 1.0 on every installation from the
+   first run, and `learning_mode` was permanently false. A completely empty store reported
+   `baseline_maturity: 1.0, learning_mode: false` — the README promises that flag is "true
+   while baselines are still settling", and it was structurally incapable of it. This is
+   the standing rule (*never report window length as confidence*) violated in the one field
+   whose entire job is to carry that warning to a sentinel. `analyze` now separates
+   `buckets_in_window` (the grid) from `buckets_populated` (how many hold anything) and
+   maturity keys on the second. Both are published. The live store is unaffected —
+   193/193 populated, maturity 1.0, posture 37.5 either way — which is why nothing caught it.
+
+   The corroborating detail: `template.html` has a `learnbadge` element that had never once
+   been rendered. Unreachable UI was the symptom nobody read.
+
+2. **The verdict card asserted MEASURED unconditionally.** Every other card in
+   `narrative.py` computes `PROVISIONAL if provisional else MEASURED`; `_verdict_card` —
+   the top-line, the one most likely to be read — hardcoded MEASURED. So the zero-event
+   replay published "Global posture: NOMINAL (0.0)" tagged as a statistic with enough
+   history behind it. It now downgrades on `learning_mode` and prints what fraction of the
+   window has data behind it. The briefing's whole thesis is that a thin reading should be
+   grammatically incapable of sounding confident; the card making the largest claim was the
+   one exempt from it.
+
+Both are pre-existing and neither is caused by replay. Replay is what made them visible: it
+is the only way to put the analyzer in front of a corpus thin enough for the honesty fields
+to matter, which is an argument for the feature beyond backtesting.
+
 **Next:** the query layer — `research.py` (`search`, `entity`, `spikes`, `framing`,
 `leadlag`) reads the corpus directly and is not as-of aware, so the replay guarantee stops
 at the snapshot boundary today. That is stated in the README rather than left to be
