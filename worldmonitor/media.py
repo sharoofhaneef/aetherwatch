@@ -20,7 +20,7 @@ import io
 import time
 from pathlib import Path
 
-import requests
+import httpx
 
 from .config import CONFIG, Config
 
@@ -61,17 +61,21 @@ def fetch(url: str, cfg: Config = CONFIG) -> str | None:
     if path.exists():
         return key
     try:
-        r = requests.get(url, timeout=cfg.http_timeout_s, stream=True,
-                         headers={"User-Agent": cfg.user_agent})
-        if r.status_code != 200:
-            return None
-        if not (r.headers.get("content-type") or "").startswith("image/"):
-            return None
-        buf = io.BytesIO()
-        for chunk in r.iter_content(64 * 1024):
-            buf.write(chunk)
-            if buf.tell() > MAX_DOWNLOAD_BYTES:
+        # follow_redirects is not httpx's default and is not optional here:
+        # wire thumbnails are routinely served behind a CDN redirect, and
+        # without it every one of those becomes a silent None.
+        with httpx.stream("GET", url, timeout=cfg.http_timeout_s,
+                          follow_redirects=True,
+                          headers={"User-Agent": cfg.user_agent}) as r:
+            if r.status_code != 200:
                 return None
+            if not (r.headers.get("content-type") or "").startswith("image/"):
+                return None
+            buf = io.BytesIO()
+            for chunk in r.iter_bytes(64 * 1024):
+                buf.write(chunk)
+                if buf.tell() > MAX_DOWNLOAD_BYTES:
+                    return None
         from PIL import Image
         img = Image.open(io.BytesIO(buf.getvalue()))
         img = img.convert("RGB")

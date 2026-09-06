@@ -40,13 +40,28 @@ def render(snapshot: dict, cfg: Config = CONFIG) -> str:
     )
 
 
+def replay_name(known_at: float) -> str:
+    """A replayed page gets its own filename, never dashboard.html.
+
+    The poller re-bakes dashboard.html every cycle, so a replay written there
+    would be silently replaced by live data within the minute — and, worse,
+    would be indistinguishable from it until then.
+    """
+    import time as _time
+    stamp = _time.strftime("%Y%m%dT%H%M%SZ", _time.gmtime(known_at))
+    return f"dashboard-replay-{stamp}.html"
+
+
 def bake(store: Store | None = None, cfg: Config = CONFIG,
-         snapshot: dict | None = None) -> Path:
+         snapshot: dict | None = None, name: str | None = None) -> Path:
     """Write dashboard.html next to the snapshot. Returns the path."""
     if snapshot is None:
         snapshot = build(store or Store(cfg), cfg)
     cfg.ensure_dirs()
-    target = cfg.data_dir / DASHBOARD_NAME
+    if name is None:
+        known_at = snapshot.get("known_at")
+        name = replay_name(known_at) if known_at else DASHBOARD_NAME
+    target = cfg.data_dir / name
     tmp = target.with_suffix(".html.tmp")
     tmp.write_text(render(snapshot, cfg), encoding="utf-8")
     tmp.replace(target)

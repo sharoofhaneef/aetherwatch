@@ -18,9 +18,14 @@ Three rules the code holds to:
 
 ```bash
 cd ~/worldmonitor
-python3 -m venv --system-site-packages .venv
+python3 -m venv .venv
 .venv/bin/pip install -e .
 ```
+
+`--system-site-packages` is no longer needed and is worth *not* using: it was
+hiding three undeclared dependencies that only failed on a clean venv —
+`requests` (now ported to `httpx`, which the rest of the codebase already used),
+`Pillow`, and `fastapi`/`uvicorn`. All are declared in `pyproject.toml` now.
 
 ## Set up on another device
 
@@ -58,6 +63,7 @@ worldmonitor snapshot --full       # raw JSON (the sentinel contract)
 worldmonitor stats                 # store and collector health
 worldmonitor web --open            # bake + open the HTML dashboard
 worldmonitor escalate              # escalation axis: what kind of events, not how many
+worldmonitor replay --at <iso>     # the report as of a past instant, or why it can't be
 worldmonitor migrate               # promote CAMEO fields out of raw into columns
 worldmonitor media --backfill      # fill the briefing's thumbnail cache
 ```
@@ -203,7 +209,7 @@ near-zero baseline is arithmetically a huge z-score and epistemically nothing.
 it. Top-level keys:
 
 ```
-schema_version, callsign, producer, generated_at, as_of
+schema_version, callsign, producer, generated_at, as_of, known_at
 posture     { index, level, prior_weight, drivers[], learning_mode, caveat }
 hotspots[]  { region, combined, band, event_score, prior, trend_24h, drivers[] }
 anomalies[] { region, category, z, direction, confidence, weak, samples }
@@ -211,6 +217,8 @@ forecasts[] { region, category, expected, interval, confidence, status }
 correlations[] { a, b, r, samples }
 escalation  { as_of, method, regions[], coverage, notes[] }   schema >= 2
 briefing    { cards[], certainty_vocabulary, generated_at }    schema >= 3
+known_at    null on a live document, an instant on a replay      schema >= 4
+replay      { ok, reasons[], warnings[], sources[], ... }  replays only, schema >= 4
 regions{}, coverage{}, top_events_1h[], orbital
 ```
 
@@ -227,11 +235,69 @@ arithmetic ran but the denominator, baseline or collection is too thin to lean o
 `cards[].media_key` names a thumbnail in the local cache and is resolved to bytes only
 when the dashboard is baked; the snapshot never carries image data.
 
+`known_at` is the knowledge cutoff and is **not** `as_of`. `as_of` is the last
+complete bucket the scoring anchored to; `known_at` says which rows were legible
+when it ran — null means every stored row, an instant means only rows ingested by
+then. A document with a non-null `known_at` is a replay and also carries `replay`.
+
 New keys are additive and the version is bumped when one appears, so read
 `schema_version` as a floor (`>=`), never for equality.
 
 `posture.learning_mode` is true while baselines are still settling: scores are
 served, but alerting on them is not yet advised.
+
+## As-of replay
+
+```bash
+worldmonitor replay --at 2026-09-06T12:00:00Z --check   # can the corpus support it?
+worldmonitor replay --at 2026-09-06T12:00:00Z           # the report as of then
+worldmonitor web --at 2026-09-06T12:00:00Z              # bake a dashboard for it
+curl '127.0.0.1:8788/api/snapshot?at=2026-09-06T12:00:00Z'
+curl '127.0.0.1:8788/api/replay?at=2026-09-06T12:00:00Z'   # feasibility, never refuses
+```
+
+`analyze()` always took a `now`, so recomputing the past was nearly free — and
+nearly always wrong, because it read the whole database while doing it. Every
+event carries both the moment it happened (`ts`) and the moment it landed here
+(`ingested`); only the second says what was knowable. **Replay filters on
+`ingested`, never on `ts`**, and every read in the analysis path goes through one
+helper so no call site can reinvent the filter against the wrong column.
+
+Measured on a synthetic 72-hour store: recomputing a past instant without the
+cutoff read 2,880 events where 2,387 were knowable. That 21% is lookahead bias,
+and any skill number derived from it is fiction.
+
+**The rule is necessary and not sufficient.** A correct as-of read of an
+incomplete history still produces a confident-looking report, so a replay is
+gated before it renders:
+
+- **The backfill cluster.** `backfill` downloads weeks of GDELT in one afternoon,
+  so thousands of rows spanning weeks share one `ingested` instant. Replay to a
+  moment before it and GDELT correctly returns nothing — and the analyzer, which
+  cannot tell silence from absence, reports a world that went quiet.
+- **The retention edge.** `prune` deletes events past `retention_days`; a window
+  reaching behind it is empty for the same non-reason.
+
+`--check` reports per source how much of the baseline window had actually been
+ingested by the instant, in hours and rows. Hours rather than rows is the
+headline: rows arrive with lag even in normal operation, so an as-of row count
+always trails, while *whole hours with nothing at all* is what separates a hole
+from a lull. The window's dominant source rules the verdict — it drives the
+posture index and is the only input to the escalation axis; a thin minor source
+warns instead. `--force` renders anyway and the refusal stays attached to the
+document, so a consumer that ignored it cannot also lose the reason.
+
+Two things are deliberately not replayed, and say so in the output rather than
+faking it: `coverage.collectors` is live collector health with no history behind
+it, and briefing thumbnails resolve against today's media cache.
+
+A replayed dashboard is baked as `dashboard-replay-<stamp>.html`, never
+`dashboard.html` — the poller owns that filename and would overwrite it within
+the minute — and the page carries a banner stating the cutoff, because a replay
+is otherwise pixel-identical to the live board.
+
+The research layer (`search`, `entity`, `spikes`, `framing`, `leadlag`) is **not**
+yet as-of aware; that is the query layer, and it is the next piece.
 
 ## Storage
 

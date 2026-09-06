@@ -126,8 +126,15 @@ def _quadrant(escalation_z: float, attention_z: float | None) -> str:
 
 
 def analyze_escalation(store: Store | None = None, cfg: Config = CONFIG,
-                       now: float | None = None) -> dict[str, Any]:
-    """Score every region on mix rotation and material severity."""
+                       now: float | None = None,
+                       known_at: float | None = None) -> dict[str, Any]:
+    """Score every region on mix rotation and material severity.
+
+    `known_at` is the as-of replay cutoff and filters on `ingested`. It matters
+    more here than anywhere else in the codebase: both axes read GDELT only, and
+    GDELT is the source whose history arrives in one backfilled block, so a
+    replay behind that block would read a collection gap as de-escalation.
+    """
     store = store or Store(cfg)
     now = now or time.time()
 
@@ -140,7 +147,7 @@ def analyze_escalation(store: Store | None = None, cfg: Config = CONFIG,
 
     expected_slices = _expected_slices(cfg)
     # Collection completeness is a property of the hour, not of a region.
-    slice_coverage = store.gdelt_slice_coverage(start, BUCKET_S)
+    slice_coverage = store.gdelt_slice_coverage(start, BUCKET_S, known_at)
     complete_buckets = {b for b, n in slice_coverage.items()
                         if n >= expected_slices}
     short_buckets = sum(1 for b in edges
@@ -149,7 +156,7 @@ def analyze_escalation(store: Store | None = None, cfg: Config = CONFIG,
     per_region: dict[str, list[dict | None]] = {}
     dropped_uncovered = 0
     for bucket, region, _slices, n_total, n_quad, n_material, gold, tone in \
-            store.quad_buckets(start, BUCKET_S):
+            store.quad_buckets(start, BUCKET_S, known_at):
         if bucket not in index or region in _EXCLUDED_REGIONS:
             continue
         n_total = int(n_total or 0)
@@ -294,6 +301,10 @@ def analyze_escalation(store: Store | None = None, cfg: Config = CONFIG,
                    f" goldstein conditioned on quad=4;"
                    f" escalation_z = {W_SHARE}*share_z + {W_GOLDSTEIN}*goldstein_z"),
         "weights": {"material_share": W_SHARE, "goldstein_material": W_GOLDSTEIN},
+        # Null live; set on a replay, where every read was filtered on
+        # ingested <= known_at. Distinct from `as_of`, which is the last
+        # complete hourly bucket this scoring anchored to.
+        "known_at": known_at,
         "thresholds": {
             "z_high": Z_HIGH,
             "min_bucket_events": MIN_BUCKET_EVENTS,
@@ -308,7 +319,7 @@ def analyze_escalation(store: Store | None = None, cfg: Config = CONFIG,
             "hours_short_of_slices": short_buckets,
             "hours_in_window": len(edges),
             "region_buckets_dropped_uncovered": dropped_uncovered,
-            "cameo_columns": store.cameo_coverage(),
+            "cameo_columns": store.cameo_coverage(known_at),
         },
         "regions": regions,
         "notes": [

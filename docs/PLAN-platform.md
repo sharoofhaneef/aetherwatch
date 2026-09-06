@@ -270,5 +270,79 @@ severity is `abs(24h_change)/10` — neither a probability nor a threat. A delib
 was made there, so it stands until its author revisits it; the observations do not repeat
 the coercion either way.
 
-**Next:** as-of replay across the whole corpus (`ingested <= at` for `events` too), then the
-query layer.
+**As-of replay done 2026-09-06.** `ingested <= at` now reaches `events`, which was the
+precondition for the entire predictive surface: `analyze()` has always taken a `now`, so
+every historical recompute the monitor could already do was reading the whole database
+while doing it.
+
+One helper, `store._known`, produces the fragment and its argument, and every as-of read
+goes through it. That is the point of it existing — the filter is one column away from
+being wrong in a way nothing would report, and a call site that wrote its own `WHERE`
+could pick `ts` and look fine. Nine read methods take `known_at`; `analyze`,
+`analyze_escalation` and `snapshot.build` thread it down and publish it.
+
+Named `known_at`, not `as_of`. The analyzer already publishes an `as_of` meaning the last
+complete bucket it anchored to, and two concepts under one name in a document a sentinel
+reads is how the confidence scar happened. `series_values(as_of=)` was renamed to match
+(one caller); the `--as-of` flag on `worldmonitor series` is kept as an alias.
+
+**The gate is the actual work.** Filtering correctly on `ingested` is a two-line change and
+is not sufficient: a correct as-of read of an incomplete history still renders a confident
+report. This plan already named the case — backfilled GDELT rows share one `ingested`
+cluster — and the honest response is to refuse, not to render. `replay.feasibility` probes
+per source over the baseline window and reports **hours covered**, not rows: rows arrive
+with lag in normal operation so an as-of row count always trails, while whole hours holding
+nothing is what distinguishes a collection hole from a quiet world. The window's dominant
+source rules the verdict, since it drives the posture index and is the sole input to the
+escalation axis; a thin minor source warns. `--force` renders past a refusal and the
+refusal travels with the document.
+
+Verified against fixtures with `ts` and `ingested` deliberately separated, because the live
+database cannot test this — every row in it arrived in one backfill cluster, so it only
+exercises the refusal path. Four scenarios, 21 assertions: live ingest replays cleanly and
+withholds exactly the rows ingested after the cutoff; a backfill cluster is refused and,
+forced, renders `posture 0.0` off zero events, which is the fake lull in the flesh; a thin
+non-dominant source warns without refusing; future instants and pre-corpus windows are
+caught. The measured bias on the healthy fixture: 2,880 events read without the cutoff
+against 2,387 knowable, 21% of them lookahead.
+
+The live store agreed. Replay to now reproduces the live posture exactly (37.1 ELEVATED);
+replay to 12 hours back is refused naming the ingest instant; replay to 21:50, while the
+backfill was still mid-flight, is refused at `structurally_thin` 40/49 hours — the gate
+catches partial backfills, not only all-or-nothing ones.
+
+Not replayed, and labelled rather than faked: `coverage.collectors` is live health with no
+history, and briefing thumbnails resolve against today's cache. A replayed dashboard bakes
+to `dashboard-replay-<stamp>.html` and carries a banner — the poller owns `dashboard.html`
+and would overwrite a replay written there within the minute, and a replay is otherwise
+pixel-identical to the live board.
+
+Schema 3 -> 4: `known_at` (always present, null when live) and `replay` (replays only).
+
+**Three undeclared dependencies found, all masked by one instruction.** The README said to
+build the venv with `--system-site-packages`, so `media.py`'s `import requests` resolved
+against the system Python and nobody noticed it was never declared. On a clean venv it is a
+hard `ModuleNotFoundError` at module import, and `snapshot.build` imports `media`
+unconditionally — so a fresh clone could not publish a snapshot at all, which is how this
+was found: `backfill` completed 67,382 events and then exited 1 on the write.
+
+`requests` is now `httpx`, which every collector already used, with `follow_redirects=True`
+made explicit — it is not httpx's default and wire thumbnails routinely sit behind a CDN
+redirect, so porting without it would have turned a crash into a silent no-op.
+
+The other two were quieter and worse. `Pillow` is imported *inside* `media.fetch`'s
+`try/except Exception`, which exists so a missing photo cannot take down a poll cycle — and
+which therefore also swallows "Pillow is not installed" into a permanent, silent "no
+thumbnails, ever". `fastapi`/`uvicorn` back `worldmonitor serve`, one of the three front
+ends the README documents and one of the two systemd units. Both are declared now, and the
+README no longer asks for `--system-site-packages`.
+
+Also fixed: `worldmonitor web --open` shelled out to `xdg-open` unconditionally, so the flag
+raised on Windows after baking correctly. It now dispatches per platform and treats failure
+as non-fatal — a dashboard that bakes and then dies on the convenience flag is a worse
+outcome than one that prints its path.
+
+**Next:** the query layer — `research.py` (`search`, `entity`, `spikes`, `framing`,
+`leadlag`) reads the corpus directly and is not as-of aware, so the replay guarantee stops
+at the snapshot boundary today. That is stated in the README rather than left to be
+discovered.

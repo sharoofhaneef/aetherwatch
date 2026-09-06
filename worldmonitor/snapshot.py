@@ -21,25 +21,38 @@ from .narrative import build_briefing
 from .store import Store
 
 
-def build(store: Store, cfg: Config = CONFIG, now: float | None = None) -> dict[str, Any]:
+def build(store: Store, cfg: Config = CONFIG, now: float | None = None,
+          known_at: float | None = None) -> dict[str, Any]:
+    """Assemble the published document.
+
+    `known_at` is the as-of replay cutoff: every read below is restricted to
+    rows ingested by then. It defaults to None, meaning the live path reads
+    everything stored, and it is threaded into every store call rather than
+    only the analyzer — a briefing card or a map point sourced from a row that
+    had not arrived yet is the same lookahead error in a smaller costume.
+
+    Callers wanting a replay should go through `replay.build_replayed_snapshot`,
+    which gates on whether the corpus can support one first.
+    """
     now = now or time.time()
-    report = analyze(store, cfg, now)
+    report = analyze(store, cfg, now, known_at)
     # Scored on its own hourly grid, so it carries its own as_of rather than
     # borrowing the 15-minute one above.
-    escalation = analyze_escalation(store, cfg, now)
-    recent = store.events_since(now - 3600, limit=200)
+    escalation = analyze_escalation(store, cfg, now, known_at)
+    recent = store.events_since(now - 3600, limit=200, known_at=known_at)
 
     # Briefing inputs. Physical feeds get a wider window than the wire: a
     # hurricane does not stop being one because nobody re-filed in the last hour.
     from . import media
-    wire = store.wire_events(now - 6 * 3600, limit=300)
+    wire = store.wire_events(now - 6 * 3600, limit=300, known_at=known_at)
     for e in wire:
         # Only a cached thumbnail earns a key. The snapshot carries the key and
         # the source URL, never the image bytes — inlining a few hundred KB of
         # base64 into the sentinel contract to decorate a UI is not a trade.
         if e.get("image") and media.cache_path(media.key_for(e["image"]), cfg).exists():
             e["media_key"] = media.key_for(e["image"])
-    physical = store.physical_events(now - 24 * 3600, limit=200)
+    physical = store.physical_events(now - 24 * 3600, limit=200,
+                                     known_at=known_at)
     briefing = build_briefing(report, escalation, physical, wire, now)
     # GDELT re-reports the same actor pair from many outlets, and its volume is
     # US-skewed, so a straight severity sort fills the feed with one region
@@ -67,7 +80,8 @@ def build(store: Store, cfg: Config = CONFIG, now: float | None = None) -> dict[
     map_points = [
         {"lat": e["lat"], "lon": e["lon"], "severity": round(e["severity"], 3),
          "category": e["category"]}
-        for e in sorted(store.events_since(now - 6 * 3600, limit=4000),
+        for e in sorted(store.events_since(now - 6 * 3600, limit=4000,
+                                          known_at=known_at),
                         key=lambda e: e["severity"])
         if e["lat"] is not None and e["category"] != "orbital"
     ][-500:]
@@ -80,6 +94,9 @@ def build(store: Store, cfg: Config = CONFIG, now: float | None = None) -> dict[
         "generated_at_iso": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),
         "as_of": report["as_of"],
         "as_of_note": report["as_of_note"],
+        # Null on the live path. A number means the document is a replay: only
+        # rows ingested by that instant were read. `replay` carries the rest.
+        "known_at": known_at,
         "posture": report["posture"],
         "hotspots": report["hotspots"],
         "anomalies": report["anomalies"],
@@ -111,6 +128,13 @@ def build(store: Store, cfg: Config = CONFIG, now: float | None = None) -> dict[
             "briefing.cards[].media_key names a thumbnail in the local cache and"
             " is resolved to bytes only when the dashboard is baked; the"
             " snapshot never carries image data",
+            "known_at is null on a live document and set on a replay, where"
+            " every read was filtered on ingested <= known_at — what this"
+            " installation had collected by then, not what happened by then",
+            "a replay also carries a top-level `replay` block with the"
+            " per-source feasibility that was checked before it was rendered;"
+            " coverage.collectors stays live because collector health has no"
+            " history to replay",
         ],
     }
 

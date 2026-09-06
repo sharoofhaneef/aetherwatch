@@ -187,6 +187,23 @@ def _heal_slice_ts(c: sqlite3.Connection) -> int:
     return len(pairs)
 
 
+def _known(known_at: float | None, joiner: str = "AND") -> tuple[str, tuple]:
+    """SQL fragment + args restricting a read to what was ingested by an instant.
+
+    Always on `ingested`, never on `ts`. An as-of read filtered on event time
+    hands the analyzer rows that had not arrived yet — lookahead bias wearing a
+    timestamp. Every as-of read in this module goes through here so that no call
+    site can reinvent the filter against the wrong column.
+
+    The fragment is appended to the WHERE clause and its arg belongs at the
+    matching position in the tuple; a caller with a trailing LIMIT has to splice
+    it in rather than append, since parameters bind in SQL text order.
+    """
+    if known_at is None:
+        return "", ()
+    return f" {joiner} ingested <= ?", (known_at,)
+
+
 class Store:
     def __init__(self, cfg: Config = CONFIG) -> None:
         self.cfg = cfg
@@ -380,10 +397,12 @@ class Store:
         with self._conn() as c:
             c.executescript(_CAMEO_INDEXES)
 
-    def cameo_coverage(self) -> dict:
+    def cameo_coverage(self, known_at: float | None = None) -> dict:
         """How much of the GDELT corpus has the promoted columns populated."""
+        clause, extra = _known(known_at)
         row = self.query(
-            "SELECT COUNT(*), SUM(quad IS NOT NULL) FROM events WHERE source='gdelt'"
+            "SELECT COUNT(*), SUM(quad IS NOT NULL) FROM events"
+            " WHERE source='gdelt'" + clause, extra
         )[0]
         total, populated = row[0] or 0, row[1] or 0
         return {
@@ -505,27 +524,31 @@ class Store:
 
     def series_values(self, series_id: str, since_ts: float = 0.0,
                       until_ts: float | None = None,
-                      as_of: float | None = None) -> list[tuple[float, float]]:
-        """(ts, value) for one series, newest value per ts known at `as_of`.
+                      known_at: float | None = None) -> list[tuple[float, float]]:
+        """(ts, value) for one series, newest value per ts known at `known_at`.
 
-        `as_of` filters on `ingested`, never on `ts`. Filtering on `ts` would
+        `known_at` filters on `ingested`, never on `ts`. Filtering on `ts` would
         hand a model rows that had not arrived yet — the lookahead error this
         table exists to make impossible.
+
+        Named `known_at`, not `as_of`: the analyzer already publishes an `as_of`
+        meaning the last complete bucket it anchored to, which is a different
+        thing entirely. One name per concept.
         """
         args: list = [series_id, since_ts]
         sql = ["SELECT ts, value FROM observations o WHERE series_id=? AND ts >= ?"]
         if until_ts is not None:
             sql.append("AND ts <= ?")
             args.append(until_ts)
-        if as_of is not None:
+        if known_at is not None:
             sql.append("AND ingested <= ?")
-            args.append(as_of)
-        # One row per ts: the latest restatement that was known by `as_of`.
+            args.append(known_at)
+        # One row per ts: the latest restatement that was known by `known_at`.
         sql.append("AND ingested = (SELECT MAX(ingested) FROM observations"
                    " WHERE series_id=o.series_id AND ts=o.ts")
-        if as_of is not None:
+        if known_at is not None:
             sql.append("AND ingested <= ?")
-            args.append(as_of)
+            args.append(known_at)
         sql.append(") ORDER BY ts")
         return [(r[0], r[1]) for r in self.query(" ".join(sql), tuple(args))]
 
@@ -621,30 +644,36 @@ class Store:
         with self._conn() as c:
             return c.execute(sql, args).fetchall()
 
-    def events_since(self, since_ts: float, limit: int = 5000) -> list[dict]:
+    def events_since(self, since_ts: float, limit: int = 5000,
+                     known_at: float | None = None) -> list[dict]:
+        clause, extra = _known(known_at)
         rows = self.query(
             "SELECT uid, ts, source, category, title, severity, lat, lon, region,"
-            " country, url FROM events WHERE ts >= ? ORDER BY ts DESC LIMIT ?",
-            (since_ts, limit),
+            " country, url FROM events WHERE ts >= ?" + clause +
+            " ORDER BY ts DESC LIMIT ?",
+            (since_ts,) + extra + (limit,),
         )
         cols = (
             "uid ts source category title severity lat lon region country url"
         ).split()
         return [dict(zip(cols, r)) for r in rows]
 
-    def wire_events(self, since_ts: float, limit: int = 300) -> list[dict]:
+    def wire_events(self, since_ts: float, limit: int = 300,
+                    known_at: float | None = None) -> list[dict]:
         """RSS items with their outlet, for the briefing.
 
         events_since deliberately does not return `raw`; the briefing needs the
         outlet to keep one prolific publisher from supplying every card, so it
         is projected out here rather than by parsing JSON downstream.
         """
+        clause, extra = _known(known_at)
         rows = self.query(
             "SELECT uid, ts, source, category, title, severity, lat, lon, region,"
             " country, url, json_extract(raw,'$.feed'),"
             " json_extract(raw,'$.outlet_kind'), json_extract(raw,'$.image') "
-            "FROM events WHERE source='rss' AND ts >= ? ORDER BY ts DESC LIMIT ?",
-            (since_ts, limit),
+            "FROM events WHERE source='rss' AND ts >= ?" + clause +
+            " ORDER BY ts DESC LIMIT ?",
+            (since_ts,) + extra + (limit,),
         )
         cols = ("uid ts source category title severity lat lon region country url"
                 " outlet outlet_kind image").split()
@@ -668,32 +697,39 @@ class Store:
             )
             return c.total_changes
 
-    def physical_events(self, since_ts: float, limit: int = 200) -> list[dict]:
+    def physical_events(self, since_ts: float, limit: int = 200,
+                        known_at: float | None = None) -> list[dict]:
         """Instrument and agency reports — the feeds nobody has to choose to cover."""
+        clause, extra = _known(known_at)
         rows = self.query(
             "SELECT uid, ts, source, category, title, severity, lat, lon, region,"
             " country, url FROM events "
-            "WHERE source IN ('usgs','gdacs','eonet','swpc') AND ts >= ? "
-            "ORDER BY severity DESC, ts DESC LIMIT ?",
-            (since_ts, limit),
+            "WHERE source IN ('usgs','gdacs','eonet','swpc') AND ts >= ?" + clause +
+            " ORDER BY severity DESC, ts DESC LIMIT ?",
+            (since_ts,) + extra + (limit,),
         )
         cols = "uid ts source category title severity lat lon region country url".split()
         return [dict(zip(cols, r)) for r in rows]
 
     def bucket_counts(
-        self, since_ts: float, bucket_s: int
+        self, since_ts: float, bucket_s: int, known_at: float | None = None
     ) -> list[tuple[int, str, str, int, float]]:
-        """(bucket_start, region, category, count, mean_severity) tuples."""
+        """(bucket_start, region, category, count, mean_severity) tuples.
+
+        `known_at` replays the read as of an instant: only the rows this
+        installation had already ingested by then. See `_known`.
+        """
+        clause, extra = _known(known_at)
         return self.query(
             "SELECT CAST(ts / ? AS INTEGER) * ? AS b, region, category,"
             " COUNT(*), AVG(severity) "
-            "FROM events WHERE ts >= ? AND category != 'orbital' "
-            "GROUP BY b, region, category ORDER BY b",
-            (bucket_s, bucket_s, since_ts),
+            "FROM events WHERE ts >= ? AND category != 'orbital'" + clause +
+            " GROUP BY b, region, category ORDER BY b",
+            (bucket_s, bucket_s, since_ts) + extra,
         )
 
     def quad_buckets(
-        self, since_ts: float, bucket_s: int
+        self, since_ts: float, bucket_s: int, known_at: float | None = None
     ) -> list[tuple[int, str, int, int, int, int, float | None, float | None]]:
         """Per (bucket, region) CAMEO mix over the GDELT rows.
 
@@ -718,6 +754,7 @@ class Store:
         carry systematically negative Goldstein; conditioned on quad=4 it answers
         a genuinely separate question — how severe the material events are.
         """
+        clause, extra = _known(known_at)
         return self.query(
             "SELECT CAST(ts / ? AS INTEGER) * ? AS b, region,"
             " COUNT(DISTINCT ts),"
@@ -726,32 +763,37 @@ class Store:
             " SUM(quad = 4),"
             " AVG(goldstein) FILTER (WHERE quad = 4),"
             " AVG(tone) "
-            "FROM events WHERE source='gdelt' AND ts >= ? "
-            "GROUP BY b, region ORDER BY b",
-            (bucket_s, bucket_s, since_ts),
+            "FROM events WHERE source='gdelt' AND ts >= ?" + clause +
+            " GROUP BY b, region ORDER BY b",
+            (bucket_s, bucket_s, since_ts) + extra,
         )
 
-    def gdelt_slice_coverage(self, since_ts: float, bucket_s: int) -> dict[int, int]:
+    def gdelt_slice_coverage(self, since_ts: float, bucket_s: int,
+                             known_at: float | None = None) -> dict[int, int]:
         """How many distinct GDELT export slices landed in each bucket.
 
         Counted across all regions on purpose. Per-region it would measure how
         sparse a region is — a quiet region simply has no rows in some slices —
         rather than whether the poller collected the hour.
         """
+        clause, extra = _known(known_at)
         return {
             int(b): int(n) for b, n in self.query(
                 "SELECT CAST(ts / ? AS INTEGER) * ? AS b, COUNT(DISTINCT ts) "
-                "FROM events WHERE source='gdelt' AND ts >= ? GROUP BY b",
-                (bucket_s, bucket_s, since_ts),
+                "FROM events WHERE source='gdelt' AND ts >= ?" + clause +
+                " GROUP BY b",
+                (bucket_s, bucket_s, since_ts) + extra,
             )
         }
 
-    def totals(self) -> dict:
+    def totals(self, known_at: float | None = None) -> dict:
+        clause, extra = _known(known_at, joiner="WHERE")
         row = self.query(
-            "SELECT COUNT(*), MIN(ts), MAX(ts) FROM events"
+            "SELECT COUNT(*), MIN(ts), MAX(ts) FROM events" + clause, extra
         )[0]
         by_source = dict(
-            self.query("SELECT source, COUNT(*) FROM events GROUP BY source")
+            self.query("SELECT source, COUNT(*) FROM events" + clause +
+                       " GROUP BY source", extra)
         )
         return {
             "events": row[0] or 0,

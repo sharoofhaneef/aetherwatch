@@ -18,6 +18,7 @@ from .dossier import entity_dossier, situation_dossier
 from .config import CONFIG
 from .research import (compare, corroboration, entity_profile, framing,
                        lead_lag, search, series, spikes)
+from .replay import ReplayRefused, build_replayed_snapshot, feasibility, parse_instant
 from .snapshot import read as read_snapshot
 from .sources import OUTLETS
 from .store import Store
@@ -53,11 +54,35 @@ def sources() -> dict:
 
 
 @app.get("/api/snapshot")
-def snapshot() -> dict:
-    doc = read_snapshot(CONFIG)
-    if doc is None:
-        raise HTTPException(503, "no snapshot yet")
-    return doc
+def snapshot(at: str | None = None, force: bool = False) -> dict:
+    """The published document, or a replay of it as of `at`.
+
+    Without `at` this serves the file the poller wrote — that document is the
+    contract and is not recomputed here. With `at` it recomputes as of that
+    instant, and refuses with 409 when the corpus cannot support the replay
+    rather than returning a confident-looking fake lull.
+    """
+    if at is None:
+        doc = read_snapshot(CONFIG)
+        if doc is None:
+            raise HTTPException(503, "no snapshot yet")
+        return doc
+    try:
+        return build_replayed_snapshot(store(), CONFIG, parse_instant(at), force=force)
+    except ReplayRefused as exc:
+        raise HTTPException(409, {"error": "replay refused",
+                                  "replay": exc.feasibility}) from exc
+    except ValueError as exc:
+        raise HTTPException(400, f"bad instant {at!r}: {exc}") from exc
+
+
+@app.get("/api/replay")
+def api_replay(at: str | None = None) -> dict:
+    """Whether a replay to `at` is supportable, per source. Never refuses."""
+    try:
+        return feasibility(store(), CONFIG, parse_instant(at) if at else None)
+    except ValueError as exc:
+        raise HTTPException(400, f"bad instant {at!r}: {exc}") from exc
 
 
 @app.get("/api/search")
@@ -92,9 +117,16 @@ def api_compare(a: str, b: str, days: float = 7.0) -> dict:
 
 
 @app.get("/api/escalation")
-def api_escalation() -> dict:
+def api_escalation(at: str | None = None) -> dict:
+    """The escalation axis, live or as of `at`.
+
+    Unlike /api/snapshot this is not gated: it is a single block a caller asked
+    for by name, and it publishes `known_at` so a replay is self-describing.
+    Callers wanting the gate should ask /api/replay first.
+    """
     from .escalation import analyze_escalation
-    return analyze_escalation(store())
+    known_at = parse_instant(at) if at else None
+    return analyze_escalation(store(), CONFIG, now=known_at, known_at=known_at)
 
 
 @app.get("/api/spikes")

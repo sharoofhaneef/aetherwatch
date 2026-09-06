@@ -72,8 +72,16 @@ def _ewma(values: list[int], alpha: float = 0.35) -> float:
     return acc
 
 
-def build_series(store: Store, cfg: Config, now: float) -> tuple[dict, list[int]]:
-    """Assemble dense per-(region, category) series over the baseline window."""
+def build_series(store: Store, cfg: Config, now: float,
+                 known_at: float | None = None) -> tuple[dict, list[int]]:
+    """Assemble dense per-(region, category) series over the baseline window.
+
+    `known_at` restricts the read to rows ingested by that instant — the as-of
+    replay path. It is not the same thing as `now`: `now` chooses which buckets
+    to score, `known_at` chooses which rows were knowable. Passing only `now`
+    recomputes the past with today's knowledge, which is the lookahead bias
+    `replay.py` exists to prevent.
+    """
     bucket_s = cfg.bucket_minutes * 60
     window_s = cfg.baseline_hours * 3600
     # The bucket containing `now` is still filling; including it would read as
@@ -84,7 +92,8 @@ def build_series(store: Store, cfg: Config, now: float) -> tuple[dict, list[int]
     index = {b: i for i, b in enumerate(edges)}
 
     series: dict[tuple[str, str], Series] = {}
-    for bucket, region, category, count, mean_sev in store.bucket_counts(start, bucket_s):
+    for bucket, region, category, count, mean_sev in store.bucket_counts(
+            start, bucket_s, known_at):
         if bucket not in index:
             continue
         key = (region, category)
@@ -99,11 +108,12 @@ def build_series(store: Store, cfg: Config, now: float) -> tuple[dict, list[int]
 
 
 def analyze(store: Store | None = None, cfg: Config = CONFIG,
-            now: float | None = None) -> dict[str, Any]:
+            now: float | None = None,
+            known_at: float | None = None) -> dict[str, Any]:
     store = store or Store(cfg)
     now = now or time.time()
     bucket_s = cfg.bucket_minutes * 60
-    series, edges = build_series(store, cfg, now)
+    series, edges = build_series(store, cfg, now, known_at)
     buckets_observed = len(edges)
     as_of = float(edges[-1] + cfg.bucket_minutes * 60) if edges else now
 
@@ -170,7 +180,7 @@ def analyze(store: Store | None = None, cfg: Config = CONFIG,
     posture, region_scores = _posture(series, region_roll, buckets_observed, cfg, edges)
     for region, detail in region_scores.items():
         region_roll.setdefault(region, {}).update(detail)
-    coverage = _coverage(store, buckets_observed, edges, cfg)
+    coverage = _coverage(store, buckets_observed, edges, cfg, known_at)
 
     hotspots = [
         {"region": region, **{k: v for k, v in detail.items() if k != "categories"}}
@@ -185,6 +195,10 @@ def analyze(store: Store | None = None, cfg: Config = CONFIG,
         "as_of": as_of,
         "as_of_note": "analysis anchored to the last complete bucket, not the "
                       "in-flight one",
+        # Distinct from `as_of`, which is the bucket the scoring anchors to.
+        # `known_at` is the knowledge cutoff: null means every stored row was
+        # eligible, a number means only rows ingested by then were read.
+        "known_at": known_at,
         "window_hours": cfg.baseline_hours,
         "bucket_minutes": cfg.bucket_minutes,
         "posture": posture,
@@ -483,8 +497,8 @@ def _pearson(xs: list[int], ys: list[int]) -> float | None:
 
 
 def _coverage(store: Store, buckets_observed: int, edges: list[int],
-              cfg: Config) -> dict:
-    totals = store.totals()
+              cfg: Config, known_at: float | None = None) -> dict:
+    totals = store.totals(known_at)
     span_h = 0.0
     if totals["first_ts"] and totals["last_ts"]:
         span_h = (totals["last_ts"] - totals["first_ts"]) / 3600.0
@@ -495,6 +509,10 @@ def _coverage(store: Store, buckets_observed: int, edges: list[int],
         "buckets_in_window": buckets_observed,
         "first_event_ts": totals["first_ts"],
         "last_event_ts": totals["last_ts"],
+        # Collector health is current state with no history behind it, so it
+        # cannot be replayed. Under a knowledge cutoff it is still the live
+        # reading, and says so rather than pretending to be historical.
         "collectors": store.collector_states(),
+        "collectors_are_live": True,
         "forecast_ready": span_h >= (cfg.min_buckets_for_forecast * cfg.bucket_minutes / 60),
     }

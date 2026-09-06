@@ -143,6 +143,7 @@
   <div id="bootlines"></div>
 </div>
 
+<div id="replaybar"></div>
 <div class="grid">
   <header>
     <div>
@@ -224,6 +225,27 @@ const CAT = {
 };
 const BAND = {NOMINAL:'var(--nominal)', ELEVATED:'var(--elevated)', HIGH:'var(--high)',
               SEVERE:'var(--severe)', CRITICAL:'var(--critical)'};
+
+/* ---------- replay banner ----------
+   A replayed page is otherwise pixel-identical to the live one, which would
+   make a historical recompute readable as the current state of the world. The
+   banner is not decoration; it is the disclosure. */
+(function(){
+  if (!DATA.known_at) return;
+  const rp = DATA.replay || {}, bar = document.getElementById('replaybar');
+  const forced = rp.forced;
+  bar.style.cssText =
+    'padding:7px 14px;font:600 11px/1.5 var(--mono),monospace;letter-spacing:.08em;' +
+    'text-transform:uppercase;color:#0b0e13;background:' +
+    (forced ? 'var(--critical,#ff3b47)' : 'var(--elevated,#ffb648)');
+  const parts = ['replay \u2014 as of ' + (rp.at_iso || DATA.known_at) +
+                 ' \u2014 rows ingested by then only'];
+  if (forced) parts.push('forced past a refusal: ' + (rp.reasons || []).join('; '));
+  else if ((rp.warnings || []).length) parts.push((rp.warnings || []).join('; '));
+  parts.push('collector health below is live, not historical');
+  bar.textContent = parts.join(' \u00b7 ');
+  document.title = 'AETHERWATCH \u2014 replay ' + (rp.at_iso || '');
+})();
 
 /* ---------- map ---------- */
 const cv = document.getElementById('map'), ctx = cv.getContext('2d');
@@ -670,5 +692,8 @@ clock(); setInterval(clock, 1000);
 requestAnimationFrame(frame);
 boot();
 // The poller re-bakes this file every cycle; reload to pick up the new snapshot.
-setTimeout(() => location.reload(), 60000);
+// The live page re-reads itself each minute because the poller re-bakes it.
+// A replay is a fixed document; reloading it would only make a static past
+// look like it was refreshing.
+if (!DATA.known_at) setTimeout(() => location.reload(), 60000);
 </script>

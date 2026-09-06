@@ -60,6 +60,15 @@ def _cmd_dash(args) -> int:
     return 0
 
 
+def _instant(text: str) -> float:
+    """argparse type for a knowledge cutoff: epoch or ISO 8601."""
+    from .replay import parse_instant
+    try:
+        return parse_instant(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"not an instant: {text!r} ({exc})")
+
+
 def _print_json(doc) -> int:
     json.dump(doc, sys.stdout, indent=2, default=str)
     print()
@@ -281,15 +290,124 @@ def _cmd_migrate(args) -> int:
     return 0
 
 
+def _open_path(path) -> None:
+    """Hand a baked file to the desktop. Best effort; never fatal.
+
+    xdg-open exists only on Linux, and this project is developed on more than
+    one platform now — a dashboard that bakes correctly and then dies on the
+    convenience flag is a worse outcome than one that prints its path.
+    """
+    import subprocess
+    import sys as _sys
+    try:
+        if _sys.platform == "darwin":
+            cmd = ["open", str(path)]
+        elif _sys.platform == "win32":
+            import os
+            os.startfile(str(path))  # type: ignore[attr-defined]
+            return
+        else:
+            cmd = ["xdg-open", str(path)]
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except Exception as exc:
+        print(f"could not open it for you ({type(exc).__name__}); the path is above")
+
+
 def _cmd_web(args) -> int:
     from .web import bake
-    path = bake(Store(CONFIG), CONFIG)
+    if args.at:
+        from .replay import ReplayRefused, build_replayed_snapshot, parse_instant
+        try:
+            doc = build_replayed_snapshot(Store(CONFIG), CONFIG,
+                                          parse_instant(args.at), force=args.force)
+        except ReplayRefused as exc:
+            _print_refusal(exc.feasibility)
+            return 2
+        # Baked under its own name: the poller owns dashboard.html and would
+        # overwrite a replay written there within the minute.
+        path = bake(cfg=CONFIG, snapshot=doc)
+    else:
+        path = bake(Store(CONFIG), CONFIG)
     print(f"dashboard -> {path}")
     if args.open:
-        import subprocess
-        subprocess.Popen(["xdg-open", str(path)],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         start_new_session=True)
+        _open_path(path)
+    return 0
+
+
+def _print_refusal(f: dict) -> None:
+    """Say why, in the order a person would ask it."""
+    print(f"replay refused for {f['at_iso']}", file=sys.stderr)
+    for r in f["reasons"]:
+        print(f"  - {r}", file=sys.stderr)
+    if f["sources"]:
+        print("  per source over the baseline window "
+              f"({f['window_start_iso']} .. {f['window_end_iso']}):", file=sys.stderr)
+        for src in f["sources"]:
+            print(f"    {src['source']:<12} {src['verdict']:<18}"
+                  f" {src['hours_known_at']}/{src['hours_in_window_now']} hours,"
+                  f" {src['rows_known_at']}/{src['rows_in_window_now']} rows",
+                  file=sys.stderr)
+    print("  --force renders it anyway; the refusal travels with the document",
+          file=sys.stderr)
+
+
+def _cmd_replay(args) -> int:
+    """Recompute the report as of a past instant, or say why that is not possible.
+
+    `analyze()` always took a `now`, so recomputing the past was nearly free —
+    but it read the whole database while doing it. This path filters every read
+    on `ingested <= at`, which is the difference between what happened by then
+    and what this installation had collected by then.
+    """
+    from .replay import (ReplayRefused, build_replayed_snapshot, feasibility,
+                         parse_instant)
+    store = Store(CONFIG)
+    try:
+        at = parse_instant(args.at)
+    except ValueError as exc:
+        print(f"bad instant {args.at!r}: {exc}", file=sys.stderr)
+        return 2
+
+    if args.check:
+        f = feasibility(store, CONFIG, at)
+        if args.json:
+            return _print_json(f)
+        print(f"replay feasibility for {f['at_iso']}  ->  {f['verdict'].upper()}")
+        print(f"  window {f['window_start_iso']} .. {f['window_end_iso']}"
+              f"  ({f['window_hours']}h)")
+        print(f"  {'source':<12}{'verdict':<20}{'hours':>12}{'rows':>16}")
+        for src in f["sources"]:
+            print(f"  {src['source']:<12}{src['verdict']:<20}"
+                  f"{src['hours_known_at']:>5}/{src['hours_in_window_now']:<6}"
+                  f"{src['rows_known_at']:>7}/{src['rows_in_window_now']:<8}")
+        for r in f["reasons"]:
+            print(f"  refused: {r}")
+        for w in f["warnings"]:
+            print(f"  warning: {w}")
+        return 0 if f["ok"] else 1
+
+    try:
+        doc = build_replayed_snapshot(store, CONFIG, at, force=args.force)
+    except ReplayRefused as exc:
+        _print_refusal(exc.feasibility)
+        return 2
+
+    if args.json:
+        return _print_json(doc)
+    rp = doc["replay"]
+    banner = "REPLAY" + ("  [FORCED PAST A REFUSAL]" if rp["forced"] else "")
+    print(f"{banner} — as of {rp['at_iso']}, reading only rows ingested by then")
+    p = doc["posture"]
+    print(f"  posture {p['index']} {p['level']}"
+          f"   events in corpus as of then: {doc['coverage']['events_total']}")
+    for h in doc["hotspots"][:5]:
+        print(f"    {h['region']:<12}{h.get('combined', 0):>7.1f}  {h.get('band','')}")
+    for w in rp["warnings"]:
+        print(f"  warning: {w}")
+    for r in rp["reasons"]:
+        print(f"  refused (forced anyway): {r}")
+    print("  note: coverage.collectors is live health; it has no history to replay")
     return 0
 
 
@@ -335,12 +453,12 @@ def _cmd_series(args) -> int:
     """
     store = Store(CONFIG)
     if args.id:
-        rows = store.series_values(args.id, as_of=args.as_of)
+        rows = store.series_values(args.id, known_at=args.known_at)
         if not rows:
             print(f"no observations for {args.id!r}", file=sys.stderr)
             return 1
         meta = next((m for m in store.list_series() if m["series_id"] == args.id), {})
-        note = " (as-of, filtered on ingested)" if args.as_of else ""
+        note = " (as-of, filtered on ingested)" if args.known_at else ""
         print(f"{args.id} — {meta.get('label') or ''} [{meta.get('unit','?')}]{note}")
         for ts, value in rows[-args.limit:]:
             print(f"  {time.strftime('%Y-%m-%d %H:%MZ', time.gmtime(ts))}  {value:>14,.4f}")
@@ -457,7 +575,23 @@ def main(argv: list[str] | None = None) -> int:
 
     p_web = sub.add_parser("web", help="bake the cinematic HTML dashboard")
     p_web.add_argument("--open", action="store_true", help="open it in a browser")
+    p_web.add_argument("--at", help="epoch or ISO 8601: bake the dashboard as"
+                                    " this installation would have seen it")
+    p_web.add_argument("--force", action="store_true",
+                       help="bake even if the corpus cannot support the replay")
     p_web.set_defaults(fn=_cmd_web)
+
+    p_rep = sub.add_parser(
+        "replay", help="recompute the report as of a past instant")
+    p_rep.add_argument("--at", required=True,
+                       help="epoch or ISO 8601, e.g. 2026-09-06T12:00:00Z")
+    p_rep.add_argument("--check", action="store_true",
+                       help="report whether the corpus can support it, per"
+                            " source, and stop")
+    p_rep.add_argument("--force", action="store_true",
+                       help="render past a refusal; the refusal stays attached")
+    p_rep.add_argument("--json", action="store_true")
+    p_rep.set_defaults(fn=_cmd_replay)
 
     p_search = sub.add_parser("search", help="full-text + facet search over the corpus")
     p_search.add_argument("query", nargs="?", default="")
@@ -552,8 +686,14 @@ def main(argv: list[str] | None = None) -> int:
     p_ser.add_argument("--id", help="print one series instead of the registry")
     p_ser.add_argument("--domain", help="filter by domain")
     p_ser.add_argument("--source", help="filter by collector")
-    p_ser.add_argument("--as-of", dest="as_of", type=float, default=None,
-                       help="epoch: what was known then (filters on ingested)")
+    # `--as-of` was the name this shipped under and keeps working. The
+    # canonical name is `--known-at`, because the analyzer already publishes an
+    # `as_of` meaning the last complete bucket it anchored to — a different
+    # thing, and one name per concept is worth the alias.
+    p_ser.add_argument("--known-at", "--as-of", dest="known_at",
+                       type=_instant, default=None,
+                       help="epoch or ISO 8601: what was known then"
+                            " (filters on ingested, never on event time)")
     p_ser.add_argument("--limit", type=int, default=20)
     p_ser.add_argument("--json", action="store_true")
     p_ser.set_defaults(fn=_cmd_series)
