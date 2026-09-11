@@ -6,6 +6,7 @@ import time
 import traceback
 from typing import Callable
 
+from . import digest as digest_mod
 from . import media
 from .collectors.base import as_batch, load_all, registry
 from .config import CONFIG, Config
@@ -94,6 +95,13 @@ class Daemon:
         except Exception as exc:
             self.log(f"media harvest failed: {type(exc).__name__}: {exc}")
         write_snapshot(self.store, self.cfg)
+        # The agent-sized reduction of what was just published. Best-effort and
+        # never fatal, like the dashboard bake: the snapshot is the contract,
+        # and a consumer that cannot read the digest still has that.
+        try:
+            digest_mod.write(self.cfg)
+        except Exception as exc:
+            self.log(f"digest write failed: {type(exc).__name__}: {exc}")
         try:
             bake_dashboard(self.store, self.cfg)
         except Exception as exc:   # a broken page must never stop collection

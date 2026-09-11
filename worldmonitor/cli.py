@@ -29,6 +29,10 @@ def _cmd_once(args) -> int:
     from .snapshot import write
     path = write(d.store, CONFIG)
     print(f"snapshot -> {path}")
+    from .digest import write as write_digest
+    dpath = write_digest(CONFIG)
+    if dpath:
+        print(f"digest   -> {dpath}")
     return 0
 
 
@@ -43,6 +47,8 @@ def _cmd_backfill(args) -> int:
     run(hours=args.hours, cfg=CONFIG)
     from .snapshot import write
     write(Store(CONFIG), CONFIG)
+    from .digest import write as write_digest
+    write_digest(CONFIG)
     return 0
 
 
@@ -526,6 +532,33 @@ def _cmd_snapshot(args) -> int:
     return 0
 
 
+def _cmd_digest(args) -> int:
+    """The snapshot reduced for the sentinel layer.
+
+    Always rebuilt from the published snapshot before printing: the reduction
+    is a pure function of a file that is already on disk, so serving a digest
+    older than the snapshot beside it would be a staleness this command
+    invented rather than reported.
+    """
+    from .digest import read, write
+    if write(CONFIG) is None:
+        print("no snapshot to reduce — run 'worldmonitor once'", file=sys.stderr)
+        return 1
+    doc = read(CONFIG)
+    if doc is None:
+        print("digest written but unreadable", file=sys.stderr)
+        return 1
+    if args.json:
+        json.dump(doc, sys.stdout, indent=2)
+        print()
+        return 0
+    print(doc["text"])
+    print()
+    print(f"-- {len(doc['text'])} chars, digest v{doc['digest_schema_version']}"
+          f" from snapshot v{doc['snapshot_schema_version']}, written {doc['generated_at_iso']}")
+    return 0
+
+
 def _cmd_stats(args) -> int:
     store = Store(CONFIG)
     totals = store.totals()
@@ -706,6 +739,11 @@ def main(argv: list[str] | None = None) -> int:
     p_snap.add_argument("--full", action="store_true", help="dump raw JSON")
     p_snap.add_argument("--rebuild", action="store_true", help="recompute first")
     p_snap.set_defaults(fn=_cmd_snapshot)
+
+    p_dig = sub.add_parser(
+        "digest", help="the snapshot reduced to something an agent can read")
+    p_dig.add_argument("--json", action="store_true", help="dump raw JSON")
+    p_dig.set_defaults(fn=_cmd_digest)
 
     sub.add_parser("stats", help="store and collector health").set_defaults(fn=_cmd_stats)
 

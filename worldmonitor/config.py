@@ -94,6 +94,12 @@ class Config:
         return self.data_dir / "snapshot.json"
 
     @property
+    def digest_path(self) -> Path:
+        """The snapshot reduced for an agent-sized reader. Derived from
+        snapshot.json, never authoritative on its own."""
+        return self.data_dir / "digest.json"
+
+    @property
     def state_dir(self) -> Path:
         return self.data_dir / "state"
 

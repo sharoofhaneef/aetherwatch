@@ -60,6 +60,7 @@ worldmonitor dash --standalone     # live dashboard, polling in-process
 worldmonitor run                   # headless poll loop
 worldmonitor snapshot              # human summary of the published snapshot
 worldmonitor snapshot --full       # raw JSON (the sentinel contract)
+worldmonitor digest                # that contract reduced for an agent-sized reader
 worldmonitor stats                 # store and collector health
 worldmonitor web --open            # bake + open the HTML dashboard
 worldmonitor escalate              # escalation axis: what kind of events, not how many
@@ -255,6 +256,43 @@ New keys are additive and the version is bumped when one appears, so read
 
 `posture.learning_mode` is true while baselines are still settling: scores are
 served, but alerting on them is not yet advised.
+
+### The digest
+
+`data/snapshot.json` is ~40,000 tokens. A local 7B agent has a 4,096-token window, so the
+contract is roughly fifty times too large for the consumer it was written for.
+`data/digest.json` is that document reduced to a few hundred tokens, written atomically
+beside it on the same tick, and `worldmonitor digest` prints it.
+
+```
+digest_schema_version, snapshot_schema_version, callsign, producer
+generated_at_iso    when the reduction ran
+as_of_iso           the reading's own age — compute staleness from this, never from above
+posture     { index, level, learning_mode, baseline_maturity, caveat }
+hotspots[]  { region, label, band, combined, trend_24h, trend_status }
+notable[]   { kind, certainty, region, headline }
+escalation[]{ region, label, escalation_z, quadrant, thin, status }
+coverage    { events_total, history_span_hours, collectors_are_live }
+warnings[]  everything that should stop a reader leaning on the above
+text        the whole of it rendered for a prompt, capped at 1,800 characters
+```
+
+It is **derived and never authoritative** — every value in it was published by the
+snapshot, and the snapshot remains the contract. Read `digest_schema_version` as a floor
+(`>=`), the same as the snapshot's.
+
+The reduction lives here rather than in the consumer on purpose. A consumer reducing the
+tree itself has to re-derive the honesty rules, and gets them wrong quietly: a `weak` flag
+dropped, a `PROVISIONAL` statistic quoted as a finding, `gdelt_attention_z` read as
+posture. So a caveat travels with its number or the number does not travel —
+`gdelt_attention_z` is not carried at all, a `trend_24h` whose `trend_status` is not `ok`
+is nulled rather than quoted, and no single briefing card kind may fill `notable`.
+
+**The digest reports the age of the reading, not of the file.** Nothing polls unless
+`worldmonitor run` (or `once`, or `serve --collect`) is running, and there is no Windows
+service to do it. Re-reducing a five-day-old snapshot produces a brand-new file describing
+five-day-old data, so anything only true at collection time — `collectors_are_live` — is
+withheld past two hours and `warnings[]` says how old the reading is.
 
 ## As-of replay
 
