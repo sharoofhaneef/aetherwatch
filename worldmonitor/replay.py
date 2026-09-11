@@ -70,17 +70,27 @@ def parse_instant(text: str | float | int) -> float:
     A naive timestamp is read as UTC, matching every other time in this project.
     """
     if isinstance(text, (int, float)):
-        return float(text)
+        return _valid_instant(float(text))
     raw = str(text).strip()
     try:
-        return float(raw)
+        numeric = float(raw)
     except ValueError:
         pass
+    else:
+        return _valid_instant(numeric)
     iso = raw.replace("Z", "+00:00").replace(" ", "T", 1)
     dt = datetime.fromisoformat(iso)
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
-    return dt.timestamp()
+    return _valid_instant(dt.timestamp())
+
+
+def _valid_instant(value: float) -> float:
+    """Keep timestamps finite and within the supported UTC calendar."""
+    import math
+    if not math.isfinite(value) or not 0 <= value <= 253402300799:
+        raise ValueError("instant must be between 1970 and 9999 UTC")
+    return value
 
 
 def iso(ts: float | None) -> str | None:

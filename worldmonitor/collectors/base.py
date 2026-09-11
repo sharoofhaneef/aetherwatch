@@ -41,6 +41,7 @@ class Batch:
     # a frozen dataclass cannot take a mutable default.
     observations: tuple[Observation, ...] = field(default=())
     series: tuple[Series, ...] = field(default=())
+    warnings: tuple[str, ...] = field(default=())
 
 
 Collector = Callable[[], Union[list[Event], Batch]]
@@ -84,7 +85,7 @@ def clamp(x: float, lo: float = 0.0, hi: float = 1.0) -> float:
 def load_all() -> None:
     """Import every collector module so the registry is populated."""
     from . import (gdelt, usgs, eonet, swpc, rss, iss, markets,  # noqa: F401
-                   gdacs, polymarket)
+                   gdacs, polymarket, uk)
 
 
 def dedupe(events: Iterable[Event]) -> list[Event]:

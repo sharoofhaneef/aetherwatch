@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b141b"><title>AETHERWATCH · Daily intelligence</title>
+  <link rel="stylesheet" href="/intelligence/style.css?v=1"><script defer src="/intelligence/app.js?v=1"></script>
+</head>
+<body>
+<a class="skip" href="#workspace">Skip to intelligence</a>
+<header class="masthead"><a class="brand" href="/">AETHERWATCH<span>WORLD INTELLIGENCE</span></a><div class="mast-actions"><span id="updated">Local evidence store</span><button id="refresh" type="button">Update analysis</button></div></header>
+<div class="shell">
+ <nav class="navigation" aria-label="Workspaces">
+  <p class="nav-label">WORKSPACE</p>
+  <button type="button" data-view="briefing" aria-current="page">Daily briefing</button>
+  <button type="button" data-view="events">Tracked events</button>
+  <button type="button" data-view="patterns">Patterns</button>
+  <button type="button" data-view="watches">Watchlist</button>
+  <button type="button" data-view="sources">Sources</button>
+  <hr><a href="/preview/">Explore the world ↗</a><a href="/research">Research console ↗</a>
+  <p class="nav-note">Evidence stays on this machine.<br>No paid data or AI required.</p>
+ </nav>
+ <main id="workspace">
+  <div class="scope">
+   <label>Consequences for<select id="location"><option value="GB">United Kingdom</option><option value="US">United States</option><option value="IN">India</option><option value="DE">Germany</option><option value="CA">Canada</option><option value="AU">Australia</option><option value="FR">France</option></select></label>
+   <label>County for flood alerts<input id="county" type="text" maxlength="100" placeholder="All England"></label>
+   <label>Knowledge view<select id="time-mode"><option value="live">Current knowledge</option><option value="past">Saved knowledge cutoff</option></select></label>
+   <label id="cutoff-label" hidden>Cutoff<input id="cutoff" type="datetime-local"></label>
+   <button id="apply" type="button">Apply</button>
+  </div>
+  <p id="coverage-note" class="coverage-note"></p>
+  <div id="message" role="status" aria-live="polite"></div>
+  <div class="work-grid"><section id="content" aria-label="Selected workspace"><h1>Daily briefing</h1><p>Loading the local evidence store…</p></section>
+   <aside id="inspector" aria-label="Evidence inspector"><p class="eyebrow">EVIDENCE &amp; DEVELOPMENTS</p><h2>Follow the story</h2><p>Select a briefing or event to inspect its sources, changes and possible consequences.</p><p class="muted">Reports, measurements and possible effects remain distinct.</p></aside>
+  </div>
+ </main>
+</div>
+<footer>PUBLIC EVIDENCE · LOCAL ANALYSIS <span>Possible effects are assessments, not established causes or calibrated forecasts.</span></footer>
+</body></html>

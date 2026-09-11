@@ -61,7 +61,7 @@ def search(store: Store, query: str = "", *, days: float = 7.0,
         # actor). Joining the raw table would count it once per kind.
         join += (" JOIN (SELECT DISTINCT uid FROM event_entities WHERE entity = ?)"
                  " en ON en.uid = e.uid ")
-        args.append(entity.upper())
+        args.insert(0, entity.upper())
     for column, values in (("e.source", sources), ("e.region", regions),
                            ("e.category", categories)):
         if values:
@@ -317,7 +317,7 @@ def series(store: Store, *, entity: str | None = None, category: str | None = No
     if entity:
         join = (" JOIN (SELECT DISTINCT uid FROM event_entities WHERE entity = ?)"
                 " en ON en.uid = e.uid ")
-        args.append(entity.upper())
+        args.insert(0, entity.upper())
     for col, val in (("e.category", category), ("e.region", region), ("e.source", source)):
         if val:
             where.append(f"{col} = ?")

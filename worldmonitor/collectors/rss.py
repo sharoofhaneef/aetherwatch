@@ -12,7 +12,7 @@ import feedparser
 from ..config import CONFIG
 from ..sources import OUTLETS
 from ..model import Event, stable_uid
-from .base import clamp, register
+from .base import Batch, clamp, register
 
 # Crude but honest lexical severity. Weights are additive, capped at 1.0.
 _WEIGHTS: tuple[tuple[float, tuple[str, ...]], ...] = (
@@ -109,7 +109,7 @@ def _image(entry) -> str | None:
 
 
 @register("rss")
-def collect() -> list[Event]:
+def collect() -> Batch:
     out: list[Event] = []
     errors: list[str] = []
     for feed_source in OUTLETS:
@@ -148,4 +148,4 @@ def collect() -> list[Event]:
             )
     if errors and not out:
         raise RuntimeError("; ".join(errors))
-    return out
+    return Batch(out, warnings=tuple(errors))

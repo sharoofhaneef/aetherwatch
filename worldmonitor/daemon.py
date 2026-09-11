@@ -12,6 +12,7 @@ from .config import CONFIG, Config
 from .snapshot import build as build_snapshot, write as write_snapshot
 from .web import bake as bake_dashboard
 from .store import Store
+from .source_registry import record_run
 
 
 class Daemon:
@@ -44,6 +45,12 @@ class Daemon:
                 self.store.register_series(batch.series)
                 appended = self.store.insert_observations(batch.observations)
                 self.store.record_collector(name, True, new)
+                record_run(self.store, name, ok=True,
+                           fetched=len(batch.events)+len(batch.observations),
+                           new_rows=new+appended,
+                           latest_ts=max([e.ts for e in batch.events]+[o.ts for o in batch.observations], default=None),
+                           error='; '.join(batch.warnings) or None,
+                           present_uids=[e.uid for e in batch.events])
                 results[name] = new
                 detail = f"{len(batch.events)} fetched, {new} new"
                 if batch.observations:
@@ -64,6 +71,7 @@ class Daemon:
             except Exception as exc:
                 detail = f"{type(exc).__name__}: {exc}"
                 self.store.record_collector(name, False, 0, detail)
+                record_run(self.store, name, ok=False, fetched=0, error=detail)
                 results[name] = -1
                 self.log(f"collector {name} FAILED: {detail}")
                 self.log(traceback.format_exc(limit=2))
@@ -71,6 +79,12 @@ class Daemon:
 
     def tick(self) -> dict[str, int]:
         results = self.sweep()
+        try:
+            from .intelligence import bootstrap, publish
+            bootstrap(self.store)
+            publish(self.store)
+        except Exception as exc:
+            self.log(f"intelligence update failed: {type(exc).__name__}: {exc}")
         # Ahead of the snapshot, so a thumbnail cached this cycle is one the
         # briefing can key on now instead of a minute later. Bounded per sweep
         # and never fatal: a briefing card without a photo is the normal case,
@@ -97,14 +111,19 @@ class Daemon:
                 self.log(f"retention: dropped {dropped} cached thumbnails")
         return results
 
-    def run(self, cycles: int | None = None) -> None:
+    def run(self, cycles: int | None = None, stop_event=None) -> None:
         self.log(f"daemon start — collectors: {', '.join(sorted(self.collectors))}")
         count = 0
         while cycles is None or count < cycles:
+            if stop_event is not None and stop_event.is_set():
+                break
             started = time.time()
             self.tick()
             count += 1
             if cycles is not None and count >= cycles:
                 break
             sleep_for = max(1.0, self.cfg.poll_interval_s - (time.time() - started))
-            time.sleep(sleep_for)
+            if stop_event is not None:
+                stop_event.wait(sleep_for)
+            else:
+                time.sleep(sleep_for)

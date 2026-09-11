@@ -9,9 +9,11 @@ writing underneath without blocking.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 
 from . import CALLSIGN, __version__
 from .dossier import entity_dossier, situation_dossier
@@ -26,6 +28,12 @@ from .store import Store
 CONSOLE = Path(__file__).parent / "web" / "console.html"
 
 app = FastAPI(title=f"{CALLSIGN} research API", version=__version__)
+app.mount("/preview", StaticFiles(directory=CONSOLE.parent / "prototype", html=True),
+          name="story-preview")
+
+Days = Annotated[float, Query(gt=0, le=90, allow_inf_nan=False)]
+Hours = Annotated[float, Query(gt=0, le=2160, allow_inf_nan=False)]
+BucketHours = Annotated[float, Query(ge=0.25, le=24, allow_inf_nan=False)]
 _store: Store | None = None
 
 
@@ -38,7 +46,12 @@ def store() -> Store:
 
 @app.get("/", response_class=HTMLResponse)
 def console() -> str:
-    return CONSOLE.read_text()
+    return (CONSOLE.parent / 'intelligence' / 'index.html').read_text(encoding='utf-8')
+
+
+@app.get('/research', response_class=HTMLResponse)
+def research_console() -> str:
+    return CONSOLE.read_text(encoding="utf-8")
 
 
 @app.get("/api/health")
@@ -86,33 +99,33 @@ def api_replay(at: str | None = None) -> dict:
 
 
 @app.get("/api/search")
-def api_search(q: str = "", days: float = 7.0, entity: str | None = None,
+def api_search(q: str = "", days: Days = 7.0, entity: str | None = None,
                source: list[str] | None = Query(None),
                region: list[str] | None = Query(None),
                category: list[str] | None = Query(None),
-               limit: int = 60) -> dict:
+               limit: Annotated[int, Query(ge=1, le=500)] = 60) -> dict:
     return search(store(), q, days=days, sources=source, regions=region,
-                  categories=category, entity=entity, limit=min(limit, 500))
+                  categories=category, entity=entity, limit=limit)
 
 
 @app.get("/api/entity/{name}")
-def api_entity(name: str, days: float = 7.0) -> dict:
+def api_entity(name: str, days: Days = 7.0) -> dict:
     return entity_profile(store(), name, days=days)
 
 
 @app.get("/api/corroboration/{name}")
-def api_corroboration(name: str, hours: float = 24.0) -> dict:
+def api_corroboration(name: str, hours: Hours = 24.0) -> dict:
     return corroboration(store(), name, hours=hours)
 
 
 @app.get("/api/framing/{name}")
-def api_framing(name: str, days: float = 7.0,
+def api_framing(name: str, days: Days = 7.0,
                 axis: str = "outlet_kind") -> dict:
     return framing(store(), name, days=days, axis=axis)
 
 
 @app.get("/api/compare")
-def api_compare(a: str, b: str, days: float = 7.0) -> dict:
+def api_compare(a: str, b: str, days: Days = 7.0) -> dict:
     return compare(store(), a, b, days=days)
 
 
@@ -125,12 +138,15 @@ def api_escalation(at: str | None = None) -> dict:
     Callers wanting the gate should ask /api/replay first.
     """
     from .escalation import analyze_escalation
-    known_at = parse_instant(at) if at else None
+    try:
+        known_at = parse_instant(at) if at else None
+    except ValueError as exc:
+        raise HTTPException(400, f"bad instant {at!r}: {exc}") from exc
     return analyze_escalation(store(), CONFIG, now=known_at, known_at=known_at)
 
 
 @app.get("/api/spikes")
-def api_spikes(hours: float = 24.0, baseline_days: float = 7.0,
+def api_spikes(hours: Hours = 24.0, baseline_days: Days = 7.0,
                kind: str = "country") -> dict:
     return spikes(store(), hours=hours, baseline_days=baseline_days, kind=kind)
 
@@ -138,7 +154,7 @@ def api_spikes(hours: float = 24.0, baseline_days: float = 7.0,
 @app.get("/api/series")
 def api_series(entity: str | None = None, category: str | None = None,
                region: str | None = None, source: str | None = None,
-               days: float = 7.0, bucket_hours: float = 1.0) -> dict:
+               days: Days = 7.0, bucket_hours: BucketHours = 1.0) -> dict:
     data = series(store(), entity=entity, category=category, region=region,
                   source=source, days=days, bucket_hours=bucket_hours)
     return {"points": [{"ts": t, "count": c} for t, c in data],
@@ -146,8 +162,8 @@ def api_series(entity: str | None = None, category: str | None = None,
 
 
 @app.get("/api/leadlag")
-def api_leadlag(a: str, b: str, days: float = 7.0, bucket_hours: float = 1.0,
-                max_lag: int = 12) -> dict:
+def api_leadlag(a: str, b: str, days: Days = 7.0, bucket_hours: BucketHours = 1.0,
+                max_lag: Annotated[int, Query(ge=0, le=168)] = 12) -> dict:
     def parse(spec: str) -> dict:
         out = {}
         for part in spec.split(","):
@@ -165,11 +181,31 @@ def api_leadlag(a: str, b: str, days: float = 7.0, bucket_hours: float = 1.0,
 # and any script written against it keep working.
 @app.get("/api/dossier", response_class=PlainTextResponse)
 @app.get("/api/brief", response_class=PlainTextResponse)
-def api_dossier(entity: str | None = None, days: float = 2.0) -> str:
+def api_dossier(entity: str | None = None, days: Days = 2.0) -> str:
     return (entity_dossier(store(), entity, days=days) if entity
             else situation_dossier(store(), days=days, cfg=CONFIG))
 
 
-def serve(host: str = "127.0.0.1", port: int = 8788) -> None:
+def serve(host: str = "127.0.0.1", port: int = 8788, collect: bool = False) -> None:
+    from .intelligence import bootstrap, publish
+    bootstrap(store())
+    publish(store())
+    import threading
+    stop=threading.Event()
+    worker=None
+    if collect:
+        from .daemon import Daemon
+        worker=threading.Thread(target=Daemon(store().cfg).run,kwargs={'stop_event':stop},daemon=True)
+        worker.start()
     import uvicorn
-    uvicorn.run(app, host=host, port=port, log_level="warning")
+    try:
+        uvicorn.run(app, host=host, port=port, log_level="warning")
+    finally:
+        stop.set()
+        if worker:
+            worker.join(timeout=2)
+
+
+from .intel_api import router as intelligence_router
+app.include_router(intelligence_router(store))
+app.mount('/intelligence', StaticFiles(directory=CONSOLE.parent / 'intelligence', html=True), name='intelligence')

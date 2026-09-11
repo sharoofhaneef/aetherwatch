@@ -12,6 +12,7 @@ from typing import Iterable, Iterator, Sequence
 from .cameo import CAMEO_COLUMNS, columns_from_raw
 from .config import CONFIG, Config
 from .model import Event, Observation, Series
+from .intel_schema import SCHEMA as INTEL_SCHEMA
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
@@ -211,6 +212,7 @@ class Store:
         self.path: Path = cfg.db_path
         with self._conn() as c:
             c.executescript(_SCHEMA)
+            c.executescript(INTEL_SCHEMA)
             _migrate(c)
 
     @contextmanager
@@ -273,6 +275,10 @@ class Store:
                     c.executemany(
                         "INSERT OR IGNORE INTO event_entities (uid, entity, kind)"
                         " VALUES (?,?,?)", triples)
+            # Capture corrections even when the original event uid is unchanged.
+            # Intelligence evidence and membership are committed with the event.
+            from .intelligence import ingest
+            ingest(c, fresh, now)
             return len(new)
 
     @staticmethod
@@ -636,6 +642,9 @@ class Store:
             ).rowcount
             c.execute("DELETE FROM fetched_slices"
                       " WHERE COALESCE(slice_ts, fetched) < ?", (cutoff,))
+            c.execute('''DELETE FROM intel_retained_text WHERE evidence_id IN
+                (SELECT i.id FROM intel_evidence i WHERE NOT EXISTS
+                 (SELECT 1 FROM events e WHERE e.uid=i.uid))''')
             return removed
 
     # ---- reads ------------------------------------------------------------

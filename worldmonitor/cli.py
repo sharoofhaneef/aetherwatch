@@ -16,6 +16,9 @@ def _cmd_once(args) -> int:
     from .daemon import Daemon
     d = Daemon(CONFIG)
     d.sweep(force=True)
+    from .intelligence import bootstrap, publish
+    bootstrap(d.store)
+    publish(d.store)
     # Same order as Daemon.tick: harvest before the write, or a one-shot run
     # publishes a briefing whose cards can never carry a photo.
     from . import media
@@ -247,8 +250,8 @@ def _cmd_dossier(args) -> int:
 
 def _cmd_serve(args) -> int:
     from .api import serve
-    print(f"research console -> http://{args.host}:{args.port}/  (ctrl-c to stop)")
-    serve(host=args.host, port=args.port)
+    print(f"intelligence briefing -> http://{args.host}:{args.port}/  (ctrl-c to stop)")
+    serve(host=args.host, port=args.port, collect=args.collect)
     return 0
 
 
@@ -652,9 +655,10 @@ def main(argv: list[str] | None = None) -> int:
     p_br.add_argument("-o", "--out")
     p_br.set_defaults(fn=_cmd_dossier)
 
-    p_serve = sub.add_parser("serve", help="run the research console (loopback only)")
+    p_serve = sub.add_parser("serve", help="run the local intelligence application")
     p_serve.add_argument("--host", default="127.0.0.1")
     p_serve.add_argument("--port", type=int, default=8788)
+    p_serve.add_argument("--collect", action="store_true", help="collect public feeds in this process; do not use alongside a separate worldmonitor run")
     p_serve.set_defaults(fn=_cmd_serve)
 
     p_idx = sub.add_parser("index", help="index unsearched events")

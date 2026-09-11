@@ -57,6 +57,9 @@ class Config:
         "markets",
         "gdacs",
         "polymarket",
+        "uk_ons",
+        "uk_fuel",
+        "uk_flood",
     )
 
     http_timeout_s: float = 20.0
@@ -76,6 +79,9 @@ class Config:
             "markets": 300,
             "gdacs": 900,
             "polymarket": 600,
+            "uk_ons": 86400,
+            "uk_fuel": 86400,
+            "uk_flood": 900,
         }
     )
 

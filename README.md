@@ -84,10 +84,20 @@ own data and coastlines, works from `file://`, and the poller re-bakes it every
 cycle while the page reloads itself each minute. A served dashboard would have
 meant a second process, a port and another unit to babysit.
 
-`worldmonitor serve` runs the research console on `127.0.0.1:8788` — search,
-entity dossiers, side-by-side comparison, spike scan and dossier generation over
-the live store. Interactive querying cannot be baked, so this one is a real
-server; the dashboard stays static.
+`worldmonitor serve --collect` runs the daily intelligence application on
+`127.0.0.1:8788`, with public-feed collection in the same process. Use `serve`
+without `--collect` when a separate `worldmonitor run` daemon is already running.
+The home page explains possible UK daily-life consequences, shows measured
+consumer-price and fuel-price context, and links each assessment to a story timeline.
+
+The connected geographic explorer remains at `/preview/`; the original research
+console is at `/research`. Both query the real local store. All application assets
+are packaged locally, and the static dashboard remains a separate export.
+
+Research API windows must be positive and at most 90 days (2160 hours).
+Search limits are 1–500, series buckets are 0.25–24 hours, and lead/lag
+requests accept 0–168 lag buckets. Invalid bounds return HTTP 422; malformed
+or non-finite replay timestamps return HTTP 400.
 
 The honesty rules apply to every surface: `weak` anomalies render dimmed,
 forecasts show their `skill_vs_naive` verdict, `insufficient_history` shows as
