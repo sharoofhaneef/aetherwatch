@@ -30,4 +30,4 @@ build-backend = "setuptools.build_meta"
 include = ["worldmonitor*"]
 
 [tool.setuptools.package-data]
-worldmonitor = ["web/*.html", "web/static/*.json", "web/static/*.geojson", "web/prototype/*.html", "web/prototype/*.css", "web/prototype/*.js", "web/intelligence/*.html", "web/intelligence/*.css", "web/intelligence/*.js", "web/workstation/*.html", "web/workstation/*.css", "web/workstation/*.js"]
+worldmonitor = ["web/*.html", "web/static/*.json", "web/static/*.geojson", "web/prototype/*.html", "web/prototype/*.css", "web/prototype/*.js", "web/intelligence/*.html", "web/intelligence/*.css", "web/intelligence/*.js", "web/workstation/*.html", "web/workstation/*.css", "web/workstation/*.js", "web/command/*.html", "web/command/*.css", "web/command/*.js", "web/shared/*.css"]
