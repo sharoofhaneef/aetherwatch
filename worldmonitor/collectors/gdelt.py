@@ -14,6 +14,8 @@ import time
 import zipfile
 from datetime import datetime, timedelta, timezone
 
+import httpx
+
 from ..model import Event, stable_uid
 from .base import Batch, clamp, http_get, register
 
@@ -166,6 +168,16 @@ def slice_stamps(hours: int, end: datetime | None = None) -> list[str]:
     ]
 
 
+def _earlier_stamps(stamp: str, count: int) -> list[str]:
+    """The `count` 15-minute stamps immediately before `stamp`, newest first."""
+    try:
+        dt = datetime.strptime(stamp.strip(), "%Y%m%d%H%M%S")
+    except (ValueError, AttributeError):
+        return []
+    return [(dt - timedelta(minutes=15 * i)).strftime("%Y%m%d%H%M%S")
+            for i in range(1, count + 1)]
+
+
 @register("gdelt")
 def collect() -> Batch:
     """Fetch whatever export `lastupdate.txt` is currently pointing at.
@@ -175,8 +187,36 @@ def collect() -> Batch:
     have all been observed. Naming the slice here lets the store record which
     ones were actually collected, so a later backfill refills the gaps instead
     of re-downloading everything the poller already has.
+
+    `lastupdate.txt` names a slice a couple of minutes before the CDN actually
+    serves the zip, so the announced URL can still 404 when we ask for it. That
+    is a publishing race, not a missing slice: the same URL succeeds minutes
+    later. Since it is the *only* thing the file announces, treating the 404 as
+    a failed run threw away the whole cycle. Past slices have stable URLs, so
+    fall back to the newest one actually published and carry a warning. The
+    announced stamp is deliberately left unrecorded, so backfill still fills it.
     """
     url, stamp = latest_slice_url()
-    blob = http_get(url).content
+    warnings: tuple[str, ...] = ()
+    try:
+        blob = http_get(url).content
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code != 404:
+            raise
+        for older in _earlier_stamps(stamp, 4):
+            try:
+                blob = http_get(SLICE_URL.format(stamp=older)).content
+            except httpx.HTTPStatusError as fallback_exc:
+                if fallback_exc.response.status_code != 404:
+                    raise
+                continue
+            warnings = (f"announced slice {stamp} is not published yet;"
+                        f" collected {older} instead",)
+            stamp = older
+            break
+        else:
+            raise
+
     return Batch(_parse_slice(blob, stamp),
-                 slices=((f"gdelt:{stamp}", _slice_ts(stamp)),))
+                 slices=((f"gdelt:{stamp}", _slice_ts(stamp)),),
+                 warnings=warnings)
