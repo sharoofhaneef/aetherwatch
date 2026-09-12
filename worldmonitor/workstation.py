@@ -51,7 +51,7 @@ def records(store, kind=None, case_id=None, at=None, limit=200):
     if case_id is not None and kind is None:
         terms.append("a.kind NOT IN ('delivery','acknowledgement','watch','watch_update')")
     with store._conn() as c:
-        result=rows(c,'SELECT a.* FROM ws_records a WHERE '+' AND '.join(terms)+' ORDER BY created DESC,id LIMIT ?',(*args,min(limit,1000)))
+        result=rows(c,'SELECT a.* FROM ws_records a WHERE '+' AND '.join(terms)+' ORDER BY created DESC,rowid DESC LIMIT ?',(*args,min(limit,1000)))
     for item in result:
         item['document']=json.loads(item['document'])
     return result
@@ -110,7 +110,7 @@ def append(store, kind, document, case_id=None, logical_id=None, dependencies=()
         if case_id and not c.execute('SELECT 1 FROM intel_stories WHERE id=? AND created<=?',(case_id,now)).fetchone():
             raise ValueError('Case not found')
         if logical_id:
-            old=c.execute('SELECT kind,case_id FROM ws_records WHERE logical_id=? ORDER BY created DESC LIMIT 1',(logical_id,)).fetchone()
+            old=c.execute('SELECT kind,case_id FROM ws_records WHERE logical_id=? ORDER BY created DESC,rowid DESC LIMIT 1',(logical_id,)).fetchone()
             if not old or tuple(old)!=(kind,case_id):
                 raise ValueError('Version must retain the original kind and case')
         for dependency in dependencies:
