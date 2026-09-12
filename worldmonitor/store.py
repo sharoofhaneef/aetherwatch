@@ -127,6 +127,8 @@ _CAMEO_COLUMN_TYPES = {
     "num_sources": "INTEGER",
     "actor1": "TEXT",
     "actor2": "TEXT",
+    "actor1_code": "TEXT",
+    "actor2_code": "TEXT",
 }
 
 # Indexes over the promoted columns. Deliberately NOT part of _SCHEMA: creating
@@ -214,6 +216,8 @@ class Store:
             c.executescript(_SCHEMA)
             c.executescript(INTEL_SCHEMA)
             _migrate(c)
+            from .workstation_schema import migrate
+            migrate(c)
 
     @contextmanager
     def _conn(self) -> Iterator[sqlite3.Connection]:

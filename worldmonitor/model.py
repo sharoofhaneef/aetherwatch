@@ -27,6 +27,7 @@ CATEGORIES = (
     "space_weather",
     "headline",       # newswire item, no structured actor
     "market",
+    "politics", "economy", "energy", "health", "humanitarian", "cyber",
     "orbital",        # telemetry, no threat semantics
 )
 

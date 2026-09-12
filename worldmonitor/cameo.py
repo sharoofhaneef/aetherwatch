@@ -27,6 +27,8 @@ CAMEO_COLUMNS = (
     "num_sources",   # NumSources: how many distinct outlets carry it
     "actor1",
     "actor2",
+    "actor1_code",
+    "actor2_code",
 )
 
 
@@ -89,4 +91,6 @@ def columns_from_raw(raw: Any) -> tuple:
         _int(raw.get("sources")),
         _text(raw.get("actor1")),
         _text(raw.get("actor2")),
+        _text(raw.get("actor1_code")),
+        _text(raw.get("actor2_code")),
     )

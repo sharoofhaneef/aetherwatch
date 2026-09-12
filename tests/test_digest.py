@@ -103,7 +103,7 @@ def make_snapshot(**over):
 
 print("\nA. a complete, healthy snapshot reduces cleanly")
 d = digest.build(make_snapshot(), now=NOW)
-check("schema versions recorded", d["digest_schema_version"] == 1
+check("schema versions recorded", d["digest_schema_version"] == 2
       and d["snapshot_schema_version"] == 4)
 check("hotspots capped", len(d["hotspots"]) == digest.HOTSPOT_CAP, str(len(d["hotspots"])))
 check("escalation capped and unscored regions dropped",
@@ -207,3 +207,21 @@ check("ends on a whole sentence", d7["text"].rstrip().endswith("."), d7["text"][
 check("the vocabulary note survived", "PROVISIONAL =" in d7["text"])
 
 print("\nall checks passed")
+
+print("\nL. weakness survives structured and text reduction")
+weak = make_snapshot()
+weak["escalation"]["regions"][0]["weak"] = True
+reduced = digest.build(weak, now=NOW)
+check("weak flag retained", reduced["escalation"][0]["weak"] is True)
+check("weak value qualified as thin", reduced["escalation"][0]["thin"] is True)
+check("weak text qualified", "thin data" in reduced["text"])
+
+print("\nM. excessive qualifications withhold values instead of cutting warnings")
+overflow = digest.build(make_snapshot(), now=NOW)
+overflow["warnings"] = ["Required qualification. " * 1000]
+text = digest.render_text(overflow)
+check("overflow stays within cap", len(text) <= digest.TEXT_CAP)
+check("overflow explicitly withholds measurements", "measurements withheld" in text)
+check("overflow points to full qualifications", "structured digest warnings" in text)
+check("overflow does not quote unqualified posture", "37.5" not in text)
+check("structured warnings untouched", len(overflow["warnings"][0]) > digest.TEXT_CAP)

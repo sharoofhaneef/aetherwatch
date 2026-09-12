@@ -84,6 +84,8 @@ class Daemon:
             from .intelligence import bootstrap, publish
             bootstrap(self.store)
             publish(self.store)
+            from .workstation import maintenance
+            maintenance(self.store)
         except Exception as exc:
             self.log(f"intelligence update failed: {type(exc).__name__}: {exc}")
         # Ahead of the snapshot, so a thumbnail cached this cycle is one the
@@ -121,6 +123,8 @@ class Daemon:
 
     def run(self, cycles: int | None = None, stop_event=None) -> None:
         self.log(f"daemon start — collectors: {', '.join(sorted(self.collectors))}")
+        from .workstation import maintenance
+        maintenance(self.store)
         count = 0
         while cycles is None or count < cycles:
             if stop_event is not None and stop_event.is_set():

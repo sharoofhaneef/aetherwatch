@@ -751,6 +751,8 @@ def main(argv: list[str] | None = None) -> int:
     p_prune.add_argument("--days", type=int, default=None)
     p_prune.set_defaults(fn=_cmd_prune)
 
+    from .workstation_cli import register as register_workstation
+    register_workstation(sub)
     args = parser.parse_args(argv)
     return args.fn(args)
 

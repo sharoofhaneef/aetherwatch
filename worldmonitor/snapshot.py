@@ -19,6 +19,7 @@ from .config import CONFIG, Config
 from .escalation import analyze_escalation
 from .narrative import build_briefing
 from .store import Store
+from . import workstation
 
 
 def build(store: Store, cfg: Config = CONFIG, now: float | None = None,
@@ -105,6 +106,7 @@ def build(store: Store, cfg: Config = CONFIG, now: float | None = None,
         "regions": report["regions"],
         "escalation": escalation,
         "briefing": briefing,
+        "case_briefing": workstation.briefing(store, known_at, cfg.sentinel_briefing_tokens),
         "coverage": report["coverage"],
         "top_events_1h": feed[:40],
         "map_points": map_points,
@@ -141,11 +143,17 @@ def build(store: Store, cfg: Config = CONFIG, now: float | None = None,
 
 def write(store: Store, cfg: Config = CONFIG) -> Path:
     doc = build(store, cfg)
+    block=doc['case_briefing']
+    dependencies=[eid for packet in block['packets'] for eid in packet['supporting_evidence']+packet['contrary_evidence']]
+    prepared=workstation.append(store,'delivery',dict(state='prepared',consumer='sentinel',block=block),dependencies=dependencies)
+    doc['case_delivery_id']=prepared['logical_id']
     cfg.ensure_dirs()
     target = cfg.snapshot_path
     tmp = target.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(doc, indent=2, default=str))
     os.replace(tmp, target)
+    workstation.append(store,'delivery',dict(state='published',consumer='sentinel',block=block),
+                       logical_id=prepared['logical_id'],dependencies=dependencies+[prepared['id']])
     return target
 
 

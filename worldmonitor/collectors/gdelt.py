@@ -120,6 +120,8 @@ def _parse_slice(blob: bytes, stamp: str) -> list[Event]:
                     "sources": _f(row[C_NUMSOURCES]),
                     "actor1": a1,
                     "actor2": a2,
+                    "actor1_code": row[5].strip() or None,
+                    "actor2_code": row[15].strip() or None,
                 },
             )
         )

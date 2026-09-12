@@ -32,7 +32,7 @@ from . import CALLSIGN, __version__
 from .config import CONFIG, Config
 from . import snapshot as snapshot_mod
 
-DIGEST_SCHEMA_VERSION = 1
+DIGEST_SCHEMA_VERSION = 2
 
 # The document this reducer knows how to read. A snapshot older than this
 # predates `briefing`, and the digest degrades rather than inventing one.
@@ -175,7 +175,8 @@ def _escalation(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
             "label": _region_label(r.get("region") or ""),
             "escalation_z": r.get("escalation_z"),
             "quadrant": r.get("quadrant"),
-            "thin": bool(r.get("structurally_thin")) or r.get("status") != "ok",
+            "thin": bool(r.get("weak")) or bool(r.get("structurally_thin")) or r.get("status") != "ok",
+            "weak": bool(r.get("weak")),
             "status": r.get("status"),
         }
         for r in scored[:ESCALATION_CAP]
@@ -258,7 +259,22 @@ def render_text(digest: dict[str, Any]) -> str:
         text = _render(digest, limit)
         if len(text) <= TEXT_CAP:
             return text
-    return _render(digest, 0)[:TEXT_CAP]
+    # Drop complete measurement blocks before sacrificing their qualifications.
+    reduced = dict(digest, notable=[])
+    for block in ("hotspots", "escalation", "posture"):
+        reduced[block] = {} if block == "posture" else []
+        text = _render(reduced, 0)
+        if len(text) <= TEXT_CAP:
+            return text
+    # Arbitrarily long upstream warnings cannot all fit. Withhold measurements
+    # and explicitly direct the consumer to the complete structured warnings.
+    return (
+        "AETHERWATCH: measurements withheld from this text because their complete "
+        "qualifications exceed the text budget. Read the structured digest warnings "
+        "and freshness fields before using any values. No current conclusion is "
+        "provided by this text. OBSERVED = reported; MEASURED = a statistic; "
+        "PROVISIONAL = insufficient baseline support."
+    )
 
 
 def _render(digest: dict[str, Any], notable_limit: int) -> str:
@@ -356,6 +372,8 @@ def build(snapshot: dict[str, Any], now: float | None = None) -> dict[str, Any]:
             ),
         },
         "warnings": _warnings(snapshot, now),
+        "case_briefing": snapshot.get("case_briefing"),
+        "case_delivery_id": snapshot.get("case_delivery_id"),
     }
 
     if schema < MIN_SNAPSHOT_SCHEMA:

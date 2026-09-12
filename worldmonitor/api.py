@@ -208,4 +208,7 @@ def serve(host: str = "127.0.0.1", port: int = 8788, collect: bool = False) -> N
 
 from .intel_api import router as intelligence_router
 app.include_router(intelligence_router(store))
+from .workstation_api import router as workstation_router
+app.include_router(workstation_router(store))
+app.mount('/workstation', StaticFiles(directory=CONSOLE.parent / 'workstation', html=True), name='workstation')
 app.mount('/intelligence', StaticFiles(directory=CONSOLE.parent / 'intelligence', html=True), name='intelligence')

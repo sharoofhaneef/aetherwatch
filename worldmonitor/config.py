@@ -47,6 +47,11 @@ class Config:
     # Retention for raw events.
     retention_days: int = 30
 
+    archive_max_bytes: int = 20 * 1024 ** 3
+    archive_days: int = 365
+    sentinel_briefing_tokens: int = 1200
+    cloud_models_enabled: bool = False
+
     enabled_collectors: tuple[str, ...] = (
         "gdelt",
         "usgs",
