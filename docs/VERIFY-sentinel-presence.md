@@ -16,6 +16,14 @@ were approved through the filesystem escalation tool.
   over her.
 - The crop ends at the collarbone, so a gradient mask fades her into the ground
   instead of ending on a rectangle edge.
+- Two drawn rings sit on top, concentric with the arcs her render already
+  carries. Their centre and radii are measured from the render, not guessed:
+  its arcs are concentric on `(572, 512)` with an outer radius near 510, so the
+  drawn pair nest just outside at 532 and 556. They are clipped to her box and
+  feathered top and bottom.
+- The launch ends with the shell assembling around her - topbar, heading, cards,
+  composer and status bar staggering in while the rings sweep once. It runs only
+  when the arrival finishes naturally, and never under reduced motion.
 - Idle, working, speaking and wake-word listening read as changes in that light,
   never as a redrawn face. These are request states, not a waveform. The compact
   header reactor persists during conversation and carries the same labels.
@@ -60,6 +68,26 @@ ground is now opaque from the first frame and only its contents fade up.
   server answering `/api/*` with HTML, which is expected without a backend.
 - Home sizing is `min(640px, 72vw, calc(50vh * 1.3011))`, so the heading, the
   line beneath it and the three cards stay on screen without a breakpoint jump.
+
+## Stage C scope against the plan
+
+The plan's Stage C asks for the launch sequence, a persistent presence on the
+existing reactor, drawn rings over a still face, and voice through the existing
+backend path. All four are now implemented. ADR-0005's caveat is satisfied:
+`grep` finds no `getUserMedia` or `mediaDevices` in the frontend, and
+`proactive.js` only reflects wake-word state the backend owns.
+
+Measured in Chrome, each state settling and returning to idle:
+
+| State | Outer ring | Inner ring | Colour |
+|---|---|---|---|
+| Idle | opacity .30, 96s drift | .22, 64s reverse | `--accent-hi` |
+| Working | .62, 14s | .44, 9s | `--accent-hi` |
+| Speaking | .44 | breathes at 1.1s | `--accent-hi` |
+| Listening | .48 | .48 | `--live` |
+
+Skip-by-click leaves focus in the composer, queues no greeting and runs no
+assemble. The assembling flag clears itself and leaves no inline state behind.
 
 ## Outstanding
 
