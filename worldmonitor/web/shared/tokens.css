@@ -1,0 +1,94 @@
+/* worldmonitor/web/shared/tokens.css
+ *
+ * The only place a colour is defined. Mirrored into Sentinel's :root by name,
+ * so the two applications read as one product without a build step.
+ *
+ * Values are measured from the owner-supplied direction still, not guessed.
+ * This supersedes the teal palette proposed at docs/PLAN-UNIFICATION.md:240-253.
+ *
+ * The discipline that makes the palette honest:
+ *   --accent  selection and interactive affordances ONLY. It never means "bad".
+ *   --live    a state observed to be running, or a positive/OBSERVED reading.
+ *   --amber   degraded coverage, thin baseline, provisional arithmetic. Semantic only.
+ *   --red     a supported urgent state, or an error. Never decoration.
+ * Colour may not encode danger without a field behind it, which is why the
+ * reference's red hotspot dots become category-coloured here.
+ */
+
+:root{
+  color-scheme:dark;
+
+  /* Ground and surfaces. Depth comes from four steps, not from borders. */
+  --bg:#05070c;
+  --panel:#0a111c;
+  --raised:#142f51;
+  --line:#25334a;
+
+  /* Type */
+  --ink:#e8eef8;
+  --muted:#8fa4bd;
+  --faint:#5d7180;
+
+  /* Light, emitted rather than painted */
+  --accent:#3f9ad8;
+  --accent-hi:#99d8fc;
+  --live:#2e977a;
+  --amber:#c89a5a;
+  --red:#a43c45;
+
+  /* Typographic voice. System fonts only — nothing is downloaded.
+     Mono is for numbers, time and coordinates. Nothing else is mono. */
+  --sans:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --tech:"Bahnschrift","Segoe UI Variable Display",system-ui,sans-serif;
+  --mono:"Cascadia Code",ui-monospace,Consolas,monospace;
+
+  /* One spacing scale, one radius */
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
+  --r:4px;
+
+  /* Severity bands — the dashboard's five steps, promoted here so
+     template.html and tui.py stop being the only agreeing pair. */
+  --band-nominal:var(--faint);
+  --band-guarded:var(--live);
+  --band-elevated:var(--accent);
+  --band-high:var(--amber);
+  --band-critical:var(--red);
+
+  /* Certainty ladder, from briefing.cards[].certainty */
+  --observed:var(--live);
+  --measured:var(--accent);
+  --provisional:var(--amber);
+
+  /* Data state. Four states, visibly distinct — every recorded
+     display-layer failure in this project lives in these. */
+  --fresh:var(--live);
+  --stale:var(--amber);
+  --thin:var(--amber);
+  --empty:var(--faint);
+
+  /* Category colour. Identity of a thing, never its danger. */
+  --cat-conflict:#a43c45;
+  --cat-headline:#3f9ad8;
+  --cat-seismic:#c89a5a;
+  --cat-storm:#5bb8c4;
+  --cat-flood:#4f7fd0;
+  --cat-wildfire:#c4703f;
+  --cat-volcano:#b0574a;
+  --cat-diplomacy:#7f8fb5;
+  --cat-cooperation:#2e977a;
+  --cat-space:#8f7fc4;
+  --cat-orbital:#99d8fc;
+  --cat-market:#8fa4bd;
+  --cat-other:#5d7180;
+}
+
+/* Motion is opt-in for anyone who has asked for less of it. Ambient drift,
+   arrival animation and the launch sequence all read this. */
+@media (prefers-reduced-motion:reduce){
+  :root{ --ambient:none; --arrive:none; }
+  *,*::before,*::after{
+    animation-duration:.001ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.001ms !important;
+  }
+}

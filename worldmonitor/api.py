@@ -8,14 +8,16 @@ writing underneath without blocking.
 
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import CALLSIGN, __version__
+from . import CALLSIGN, __version__, media
 from .dossier import entity_dossier, situation_dossier
 from .config import CONFIG
 from .research import (compare, corroboration, entity_profile, framing,
@@ -96,6 +98,44 @@ def api_replay(at: str | None = None) -> dict:
         return feasibility(store(), CONFIG, parse_instant(at) if at else None)
     except ValueError as exc:
         raise HTTPException(400, f"bad instant {at!r}: {exc}") from exc
+
+
+@app.get("/api/digest")
+def digest() -> dict:
+    """The sentinel-sized rendering of the snapshot, served as parsed JSON.
+
+    Sentinel must reach this route rather than `read_file` the raw document:
+    `digest.json` is ~4.9 KB, Sentinel's `read_file` caps at 3,000 chars, and
+    `text` is the last key written (digest.py). Handing the whole file to that
+    tool truncates away exactly `text` and `case_briefing` — inverting the
+    intent the cap exists to serve.
+    """
+    path = CONFIG.digest_path
+    if not path.exists():
+        raise HTTPException(503, "no digest yet")
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise HTTPException(503, f"digest unreadable: {exc}") from exc
+
+
+@app.get("/media/{key}")
+def thumbnail(key: str) -> FileResponse:
+    """One cached publisher thumbnail, by the key the briefing already carries.
+
+    The baked dashboard inlines these as data: URIs because it opens from
+    file:// with no network. A served surface should not pay that cost, so it
+    fetches them here instead. The key is validated as hex rather than joined
+    onto a path: a cache key arrives from a document, and a document is not a
+    trusted source of filenames.
+    """
+    if not re.fullmatch(r"[0-9a-f]{16}", key):
+        raise HTTPException(404, "not a cache key")
+    path = media.cache_path(key, CONFIG)
+    if not path.exists():
+        raise HTTPException(404, "not cached")
+    return FileResponse(path, media_type="image/jpeg",
+                        headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/api/search")
@@ -216,3 +256,11 @@ from .workstation_api import router as workstation_router
 app.include_router(workstation_router(store))
 app.mount('/workstation', StaticFiles(directory=CONSOLE.parent / 'workstation', html=True), name='workstation')
 app.mount('/intelligence', StaticFiles(directory=CONSOLE.parent / 'intelligence', html=True), name='intelligence')
+# The command environment (docs/PLAN-UNIFICATION.md Stage B). It is additive:
+# the four existing surfaces are untouched, so nothing regresses while it is
+# built. `/shared` publishes the token layer both applications read; `/static`
+# publishes the Natural Earth geometry the globe already depends on, rather
+# than duplicating 133 KB of coastline into a second directory.
+app.mount('/command', StaticFiles(directory=CONSOLE.parent / 'command', html=True), name='command')
+app.mount('/shared', StaticFiles(directory=CONSOLE.parent / 'shared'), name='shared')
+app.mount('/static', StaticFiles(directory=CONSOLE.parent / 'static'), name='static')

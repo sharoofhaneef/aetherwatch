@@ -1,0 +1,244 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AETHERWATCH — command</title>
+<link rel="stylesheet" href="/shared/tokens.css">
+<link rel="stylesheet" href="style.css">
+
+<a class="skip" href="#workspace">Skip to workspace</a>
+
+<div id="shell" data-view="overview" data-state="loading">
+
+  <header id="topbar">
+    <div class="identity">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 2 4 9v8l12 13 12-13V9Z" class="mark-body"/>
+        <path d="M16 2 4 9l12 7 12-7Z" class="mark-face"/>
+        <path d="M10 13v6l6 6" class="mark-stroke"/>
+      </svg>
+      <div class="identity-text">
+        <strong>AETHERWATCH</strong>
+        <span>WORLD INTELLIGENCE</span>
+      </div>
+    </div>
+
+    <p class="motto" aria-hidden="true">A safer tomorrow<br>through deeper understanding</p>
+
+    <div class="topbar-right">
+      <div class="readout">
+        <span class="label">UTC</span>
+        <time id="clock" class="num">--:--:--</time>
+      </div>
+      <button type="button" id="freshness" class="pill">
+        <span class="dot" aria-hidden="true"></span>
+        <span class="label">SNAPSHOT</span>
+        <span id="snapshot-age" class="num">-</span>
+        <span id="snapshot-state" class="state">-</span>
+      </button>
+      <div class="readout presence" id="presence" data-link="unknown">
+        <span class="dot" aria-hidden="true"></span>
+        <span class="label">SENTINEL</span>
+        <span id="presence-state" class="state">PROBING</span>
+      </div>
+    </div>
+  </header>
+
+  <nav id="rail" aria-label="Aetherwatch views">
+    <ul>
+      <li><button type="button" data-nav="overview" aria-current="true">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M3 10h14M10 3c3 4 3 10 0 14M10 3C7 7 7 13 10 17"/></svg>
+        <span>OVERVIEW</span></button></li>
+      <li><button type="button" data-nav="signals">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 14l4-8 4 5 3-7 5 10"/></svg>
+        <span>SIGNALS</span></button></li>
+      <li><button type="button" data-nav="cases">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="5" width="14" height="11" rx="1"/><path d="M7 5V3h6v2M3 9h14"/></svg>
+        <span>CASES</span></button></li>
+      <li><button type="button" data-nav="sources">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.5"/><path d="M10 3v4.5M10 12.5V17M3 10h4.5M12.5 10H17"/></svg>
+        <span>SOURCES</span></button></li>
+    </ul>
+    <p class="rail-motto" aria-hidden="true">HUMAN<br>INSIGHT<br>MACHINE<br>ADVANTAGE</p>
+    <button type="button" id="specimen-open" class="rail-foot">SPECIMEN</button>
+  </nav>
+
+  <main id="workspace">
+
+    <!-- OVERVIEW -->
+    <section class="view" data-view="overview" aria-label="Overview">
+
+      <div class="col col-left">
+        <section class="panel" id="posture-panel" aria-labelledby="posture-h">
+          <h2 id="posture-h" class="panel-h">GLOBAL POSTURE <span class="panel-sub">relative dial</span></h2>
+          <div class="posture-body">
+            <svg class="dial" viewBox="0 0 120 120" role="img" aria-labelledby="dial-label">
+              <title id="dial-label">Posture index</title>
+              <circle class="dial-track" cx="60" cy="60" r="48"/>
+              <circle class="dial-value" id="dial-arc" cx="60" cy="60" r="48"/>
+            </svg>
+            <div class="posture-figures">
+              <p class="big num" id="posture-index">-</p>
+              <p class="band" id="posture-level">-</p>
+              <p class="posture-method num" id="posture-method">-</p>
+            </div>
+          </div>
+          <p class="caveat" id="posture-caveat"></p>
+          <p class="caveat prior" id="posture-prior"></p>
+        </section>
+
+        <section class="panel" id="regions-panel" aria-labelledby="regions-h">
+          <h2 id="regions-h" class="panel-h">REGIONAL BANDS <span class="panel-sub">24h trend</span></h2>
+          <ul class="regions" id="regions"></ul>
+          <p class="note" id="regions-note"></p>
+        </section>
+
+        <section class="panel" id="drivers-panel" aria-labelledby="drivers-h">
+          <h2 id="drivers-h" class="panel-h">LARGEST CONTRIBUTORS</h2>
+          <ul class="drivers" id="drivers"></ul>
+        </section>
+      </div>
+
+      <div class="col col-centre">
+        <section class="panel panel-globe" aria-labelledby="globe-h">
+          <header class="globe-head">
+            <h2 id="globe-h" class="panel-h">OBSERVED POSITIONS <span class="panel-sub" id="globe-count">-</span></h2>
+            <div class="globe-controls">
+              <button type="button" data-proj="globe" aria-pressed="true">GLOBE</button>
+              <button type="button" data-proj="flat" aria-pressed="false">FLAT</button>
+            </div>
+          </header>
+          <div class="globe-stage" id="globe-stage">
+            <svg id="globe" viewBox="0 0 720 430" role="img" aria-labelledby="globe-h"></svg>
+            <p class="stage-empty" id="globe-empty" hidden></p>
+          </div>
+          <ul class="legend" id="globe-legend"></ul>
+          <p class="note precision">
+            <strong>LOCATION PRECISION</strong> &mdash; only sources that publish coordinates are
+            plotted (USGS, GDACS, EONET, GDELT, ISS). Publisher headlines carry a region, never a
+            site, so they are counted regionally rather than drawn as a point. A plotted point is
+            a position and not a link to its evidence: <code>snapshot.map_points</code> carries no
+            record identity.
+          </p>
+        </section>
+
+        <section class="panel" id="state-panel" aria-labelledby="state-h">
+          <h2 id="state-h" class="panel-h">WHAT THIS SNAPSHOT SUPPORTS</h2>
+          <div class="state-grid" id="state-grid"></div>
+        </section>
+      </div>
+
+      <div class="col col-right">
+        <section class="panel panel-feed" aria-labelledby="feed-h">
+          <h2 id="feed-h" class="panel-h">GLOBAL FEED
+            <span class="panel-sub" id="feed-origin">briefing</span></h2>
+          <ul class="feed" id="feed"></ul>
+        </section>
+
+        <section class="panel" id="markets-panel" aria-labelledby="markets-h">
+          <h2 id="markets-h" class="panel-h">TRADED PROBABILITIES
+            <span class="panel-sub">not a measurement</span></h2>
+          <ul class="markets" id="markets"></ul>
+          <p class="note">Prices traders are paying on Polymarket. They are opinions with money
+            behind them, not this installation's estimate of anything.</p>
+        </section>
+      </div>
+
+      <section class="panel panel-coverage" aria-labelledby="coverage-h">
+        <h2 id="coverage-h" class="panel-h">COVERAGE <span class="panel-sub" id="coverage-sub">-</span></h2>
+        <ul class="collectors" id="collectors"></ul>
+      </section>
+    </section>
+
+    <!-- SIGNALS -->
+    <section class="view" data-view="signals" aria-label="Signals" hidden>
+      <section class="panel" aria-labelledby="anomalies-h">
+        <h2 id="anomalies-h" class="panel-h">MEASURED DEVIATIONS
+          <span class="panel-sub">against this installation's own baseline</span></h2>
+        <ul class="signals" id="anomalies"></ul>
+      </section>
+      <section class="panel" aria-labelledby="escalation-h">
+        <h2 id="escalation-h" class="panel-h">ESCALATION
+          <span class="panel-sub">a second axis: what kind of event, not how many</span></h2>
+        <div id="escalation"></div>
+      </section>
+      <section class="panel" aria-labelledby="forecasts-h">
+        <h2 id="forecasts-h" class="panel-h">SHORT-HORIZON EXPECTATION
+          <span class="panel-sub">arrival rate, carrying its own backtest</span></h2>
+        <div id="forecast-skill" class="skill-note"></div>
+        <ul class="forecasts" id="forecasts"></ul>
+      </section>
+    </section>
+
+    <!-- CASES -->
+    <section class="view" data-view="cases" aria-label="Cases" hidden>
+      <section class="panel" aria-labelledby="cases-h">
+        <h2 id="cases-h" class="panel-h">CASES
+          <span class="panel-sub" id="cases-sub">grouped evidence</span></h2>
+        <ul class="cases" id="cases"></ul>
+      </section>
+    </section>
+
+    <!-- SOURCES -->
+    <section class="view" data-view="sources" aria-label="Sources" hidden>
+      <section class="panel" aria-labelledby="registry-h">
+        <h2 id="registry-h" class="panel-h">SOURCE REGISTRY
+          <span class="panel-sub">status &middot; licence &middot; archive permission</span></h2>
+        <div class="registry-scroll"><table class="registry" id="registry"></table></div>
+      </section>
+    </section>
+
+  </main>
+
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- The approval gate: four data states plus the type and palette specimen. -->
+  <dialog id="specimen" aria-labelledby="specimen-h">
+    <header>
+      <h2 id="specimen-h">SPECIMEN &mdash; states, type, palette</h2>
+      <button type="button" id="specimen-close">CLOSE</button>
+    </header>
+
+    <section>
+      <h3>Data states</h3>
+      <p class="specimen-note">Force the workspace into a state. Nothing is fabricated: each mode
+        withholds real data rather than inventing it, so what appears is how the surface behaves
+        when the engine is genuinely in that condition.</p>
+      <div class="state-switch" id="state-switch">
+        <button type="button" data-force="" aria-pressed="true">LIVE</button>
+        <button type="button" data-force="fresh" aria-pressed="false">FRESH</button>
+        <button type="button" data-force="stale" aria-pressed="false">STALE</button>
+        <button type="button" data-force="thin" aria-pressed="false">THIN</button>
+        <button type="button" data-force="empty" aria-pressed="false">EMPTY</button>
+      </div>
+      <ul class="state-legend">
+        <li><span class="chip" data-chip="fresh">FRESH</span> inside its cadence. Arrival motion is allowed.</li>
+        <li><span class="chip" data-chip="stale">STALE</span> older than its cadence. It still says what it said; it is not current.</li>
+        <li><span class="chip" data-chip="thin">THIN</span> the arithmetic ran on too little history. Numbers are dimmed and labelled, never hidden.</li>
+        <li><span class="chip" data-chip="empty">EMPTY</span> nothing collected. An empty panel must never read as an all-clear.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h3>Type</h3>
+      <div class="type-specimen">
+        <p class="sp-tech">BAHNSCHRIFT &middot; INSTRUMENT LABELS AND NAVIGATION</p>
+        <p class="sp-sans">Segoe UI Variable carries prose, briefing bodies and caveats. A sentence
+          holding a qualification is set in this face so it reads as language rather than as a
+          readout.</p>
+        <p class="sp-mono num">Cascadia Code &middot; 54.2 &middot; 12:41:13Z &middot; 52.4500, -3.0167 &middot; +41.2</p>
+        <p class="sp-big num">54.2</p>
+      </div>
+    </section>
+
+    <section>
+      <h3>Palette</h3>
+      <ul class="swatches" id="swatches"></ul>
+      <p class="specimen-note">Accent is selection and interaction only &mdash; it never means
+        "bad". Amber and red are semantic. Category colour identifies a kind of event and carries
+        no danger, which is why the direction still's red hotspot dots are category-coloured
+        here.</p>
+    </section>
+  </dialog>
+</div>
+
+<script src="app.js"></script>
