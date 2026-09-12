@@ -143,4 +143,17 @@ def collect_fuel():
 
 @register('uk_flood')
 def collect_flood():
-    return parse_floods(http_get(FLOOD_URL+'/id/floods',as_json=True))
+    # The EA real-time API is Beta and slow in a specific, measured way. Over
+    # ~25 timed calls for the same 20 KB response: most return in 1-6s, but the
+    # service drops into windows where every call takes 50-60s, and at ~60s the
+    # server hangs up mid-response (RemoteProtocolError) rather than answering.
+    #
+    # So the old single 20s attempt lost the run for the whole of every slow
+    # window. Retrying against a short timeout does not rescue it either — that
+    # measured 2/8 during one such window, because nothing lands between 6s and
+    # 50s; the service is simply in slow mode. The fix is to ride the slow mode
+    # out. 70s clears the observed 60s ceiling and costs nothing in the common
+    # case, since a fast reply still returns in about two seconds. One retry
+    # covers the hang-up, which a fresh connection usually survives.
+    return parse_floods(http_get(FLOOD_URL+'/id/floods',as_json=True,
+                                 timeout=70,retries=1))

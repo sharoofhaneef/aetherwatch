@@ -7,6 +7,7 @@ that collector and continues with the rest.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from typing import Callable, Iterable, Union
 
@@ -66,16 +67,34 @@ def registry() -> dict[str, Collector]:
     return dict(_REGISTRY)
 
 
-def http_get(url: str, *, as_json: bool = False, timeout: float | None = None):
-    """GET with the project user-agent. Raises on non-2xx."""
-    with httpx.Client(
-        timeout=timeout or CONFIG.http_timeout_s,
-        follow_redirects=True,
-        headers={"User-Agent": CONFIG.user_agent},
-    ) as client:
-        r = client.get(url)
-        r.raise_for_status()
-        return r.json() if as_json else r
+def http_get(url: str, *, as_json: bool = False, timeout: float | None = None,
+             retries: int = 0):
+    """GET with the project user-agent. Raises on non-2xx.
+
+    `retries` re-attempts a *transport* failure only — a stalled read, or a
+    server that hangs up mid-response, on an endpoint that is otherwise
+    healthy. HTTPStatusError is not a TransportError, so a status code
+    is never retried: a 404 or a 500 is an answer, and hammering a free public
+    service for it would be rude as well as useless. Collectors opt in, because
+    the tradeoff is theirs: a retry costs the sweep a few seconds of latency to
+    rescue a run, which is only worth it where stalls are known to be transient.
+    """
+    for attempt in range(retries + 1):
+        try:
+            with httpx.Client(
+                timeout=timeout or CONFIG.http_timeout_s,
+                follow_redirects=True,
+                headers={"User-Agent": CONFIG.user_agent},
+            ) as client:
+                r = client.get(url)
+                r.raise_for_status()
+                return r.json() if as_json else r
+        except httpx.TransportError:
+            if attempt == retries:
+                raise
+            # A fresh connection is the point; the pause just avoids retrying
+            # into the same stall.
+            time.sleep(1.0 * (attempt + 1))
 
 
 def clamp(x: float, lo: float = 0.0, hi: float = 1.0) -> float:
