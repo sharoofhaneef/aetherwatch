@@ -11,7 +11,7 @@ import re
 import sqlite3
 import time
 import uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
 from urllib.parse import urlsplit
 
 from .model import Event
@@ -53,6 +53,100 @@ def tokens(title):
     return set(re.findall(r'[a-z0-9]+', title.lower())) - STOP
 
 
+def publisher_of(event):
+    return event.raw.get('feed') or urlsplit(event.url or '').hostname or event.source
+
+
+# Grouping thresholds. Two outlets reporting one event share its names, places
+# and numbers but rarely its sentence structure, so jaccard penalises them for
+# differing headline length: measured across this corpus, genuine cross-outlet
+# pairs score .31-.45, far under any jaccard gate strict enough to keep
+# unrelated items apart. Containment over the shorter title separates them
+# without that penalty.
+MIN_SHARED_TOKENS = 4
+MIN_CONTAINMENT = .6
+# Containment alone lets a very short headline bridge unrelated cases: it is
+# divided by the shorter title, so a six-token headline scores .67 against
+# anything sharing four words, and one such title fused the 9/11 anniversary,
+# the WTC rebuild and a CIA release into a single case. A jaccard floor
+# underneath catches exactly that shape — those bridges score .21-.27 where
+# genuine cross-outlet pairs score .31-.45 — without reinstating jaccard as
+# the gate.
+MIN_JACCARD = .3
+# A shared token only identifies an event if it is rare. Anything more common
+# than this share of indexed titles is describing one, not naming it.
+ANCHOR_MAX_SHARE = .01
+
+
+def _token_documents(c):
+    row = c.execute("SELECT value FROM intel_state WHERE key='intel_token_documents'").fetchone()
+    return int(row[0]) if row else 0
+
+
+def _frequencies(c, words):
+    if not words:
+        return {}
+    marks = ','.join('?' * len(words))
+    return dict(c.execute(f'SELECT token,docs FROM intel_token_df WHERE token IN ({marks})',
+                          sorted(words)).fetchall())
+
+
+def _record_tokens(c, words):
+    """One indexed title's contribution to the document-frequency table."""
+    if not words:
+        return
+    c.executemany('INSERT INTO intel_token_df VALUES(?,1)'
+                  ' ON CONFLICT(token) DO UPDATE SET docs=docs+1', [(w,) for w in sorted(words)])
+    c.execute("INSERT INTO intel_state VALUES('intel_token_documents','1')"
+              " ON CONFLICT(key) DO UPDATE SET value=CAST(CAST(value AS INTEGER)+1 AS TEXT)")
+
+
+def anchors(words, frequency, total):
+    """The subset of `words` rare enough to name an event rather than describe it.
+
+    A token never seen before is rare by definition. The ceiling never falls
+    below one, so a young corpus — where every token is common as a share of
+    three documents — still groups instead of refusing everything.
+    """
+    ceiling = max(1, int(total * ANCHOR_MAX_SHARE))
+    return {word for word in words if frequency.get(word, 0) <= ceiling}
+
+
+def same_event(report, other, rare):
+    """Score if these two reports describe one event, else None.
+
+    Each argument is a `(words, fingerprint, publisher)` triple.
+
+    Identical wording is one notification restated, not two reports: an agency
+    re-emitting an ongoing alert repeats itself exactly, and does so under a
+    fresh uid, so the dedupe path never sees it. That needs no rarity test —
+    the words are the same words.
+
+    Anything short of identical from one publisher is refused. Two distinct
+    events on a templated feed ("M4.2 - 15 km NNE of ...", "Green earthquake
+    (Magnitude ...)") share only boilerplate, and corroboration means two
+    outlets agreeing rather than one feed emitting twice; over this corpus that
+    distinction is the difference between 4 seismic groupings and 1,720.
+
+    Across two publishers the overlap has to be carried by at least one rare
+    anchor, and be a fair share of both titles rather than of the shorter one
+    alone — without that floor a short headline bridges unrelated cases.
+    """
+    words, fingerprint, publisher = report
+    other_words, other_fingerprint, other_publisher = other
+    if fingerprint == other_fingerprint:
+        return 1. if len(words) >= MIN_SHARED_TOKENS else None
+    if publisher == other_publisher:
+        return None
+    shared = words & other_words
+    if len(shared) < MIN_SHARED_TOKENS or not shared & rare:
+        return None
+    if len(shared) / max(1, len(words | other_words)) < MIN_JACCARD:
+        return None
+    score = len(shared) / max(1, min(len(words), len(other_words)))
+    return score if score >= MIN_CONTAINMENT else None
+
+
 def _rows(c, sql, args=()):
     cur = c.execute(sql, args)
     keys = [d[0] for d in cur.description]
@@ -65,7 +159,8 @@ def ingest(c, events, ingested):
         if event.source in EXCLUDED or event.category in ('market', 'orbital'):
             continue
         meta = {key: event.raw[key] for key in ('severityLevel', 'county', 'area_id', 'status', 'outlet_country', 'outlet_kind') if key in event.raw}
-        fingerprint = digest(sorted(tokens(event.title)))
+        words = tokens(event.title)
+        fingerprint = digest(sorted(words))
         eid = digest([event.uid, event.title, event.ts, event.category, meta, event.url])
         latest = c.execute('SELECT id,metadata FROM intel_evidence WHERE uid=? ORDER BY ingested DESC,rowid DESC LIMIT 1', (event.uid,)).fetchone()
         if latest and (latest[0] == eid or json.loads(latest[1]).get('_content_hash')==eid):
@@ -74,25 +169,28 @@ def ingest(c, events, ingested):
         # A source can revert to an earlier wording: retain that later arrival too.
         if c.execute('SELECT 1 FROM intel_evidence WHERE id=?', (eid,)).fetchone():
             eid = uuid.uuid4().hex
+        publisher = publisher_of(event)
         story = None
         if latest:
             membership = c.execute('SELECT story_id FROM intel_membership WHERE evidence_id=? AND until IS NULL', (latest[0],)).fetchone()
             story = membership[0] if membership else None
         if story is None:
             candidates = _rows(c, '''SELECT DISTINCT m.story_id, COALESCE(NULLIF(e.title,''),t.title,v.title,'') AS title,
-                e.country,e.ts FROM intel_evidence e JOIN intel_membership m ON m.evidence_id=e.id
+                e.country,e.ts,e.publisher,e.fingerprint FROM intel_evidence e JOIN intel_membership m ON m.evidence_id=e.id
                 LEFT JOIN intel_retained_text t ON t.evidence_id=e.id
                 LEFT JOIN events v ON v.uid=e.uid WHERE m.until IS NULL AND e.category=? AND e.region=?
                 AND e.ts BETWEEN ? AND ? ORDER BY e.ts DESC LIMIT 100''',
                 (event.category, event.region, event.ts - 2 * 86400, event.ts + 2 * 86400))
             scores = {}
-            words = tokens(event.title)
+            rare = anchors(words, _frequencies(c, words), _token_documents(c))
+            report = (words, fingerprint, publisher)
             for candidate in candidates:
                 if event.country != candidate['country']:
                     continue
-                other = tokens(candidate['title'])
-                score = len(words & other) / max(1, len(words | other))
-                if len(words & other) >= 4 and score >= .8:
+                score = same_event(report, (tokens(candidate['title']),
+                                            candidate['fingerprint'],
+                                            candidate['publisher']), rare)
+                if score is not None:
                     scores[candidate['story_id']] = max(score, scores.get(candidate['story_id'], 0))
             ranked = sorted(scores.items(), key=lambda pair: -pair[1])
             if ranked and (len(ranked) == 1 or ranked[0][1] - ranked[1][1] >= .1):
@@ -102,12 +200,12 @@ def ingest(c, events, ingested):
             c.execute('INSERT INTO intel_stories VALUES(?,?,?,?,?,?)',
                       (story, ingested, event.category, event.region, event.country,
                        event.title if archive_allowed(event.source) else 'Tracked news event'))
-        publisher = event.raw.get('feed') or urlsplit(event.url or '').hostname or event.source
         c.execute('INSERT INTO intel_evidence VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
                   (eid, event.uid, ingested, event.ts, event.source, event.category,
                    event.region, event.country, event.title if archive_allowed(event.source) else '',
                    event.url, publisher, fingerprint, json.dumps(meta)))
         c.execute('INSERT INTO intel_membership VALUES(?,?,?,NULL)', (eid, story, ingested))
+        _record_tokens(c, words)
         if not archive_allowed(event.source):
             # Same retention horizon as the original corpus. Never update the
             # events row: doing so would rewrite existing snapshot replay inputs.
@@ -127,6 +225,101 @@ def bootstrap(store, limit=5000):
             ingest(c, [Event(**fields)], now)
         c.execute("INSERT OR REPLACE INTO intel_state VALUES('last_indexed',?)", (str(now),))
     return len(records)
+
+
+def regroup(store, log=lambda _m: None):
+    """Re-apply the current grouping rule to evidence that is already indexed.
+
+    Retuning the gate only reaches new arrivals: `bootstrap` skips anything
+    already in `intel_evidence`, and `store.reconcile_index` repairs the search
+    index rather than membership. Without this a corpus indexed under an older
+    rule keeps one case per report for ever.
+
+    Merge-only and append-only. No case is split and no story id changes, so
+    assessments, watches and saved links survive; each move closes the current
+    membership row with `until` and inserts a replacement, exactly as
+    `edit_membership` does, leaving the history readable at any past instant.
+    """
+    with store._conn() as c:
+        c.execute('BEGIN IMMEDIATE')
+        records = _rows(c, """SELECT e.id,e.publisher,e.category,e.region,e.country,e.ts,e.fingerprint,
+            COALESCE(NULLIF(e.title,''),t.title,v.title,'') AS title
+            FROM intel_evidence e LEFT JOIN intel_retained_text t ON t.evidence_id=e.id
+            LEFT JOIN events v ON v.uid=e.uid ORDER BY e.ingested,e.rowid""")
+        # Rebuilt from the corpus rather than trusted: the incremental counter
+        # only covers rows indexed since it was introduced.
+        frequency = Counter()
+        for record in records:
+            record['words'] = tokens(record['title'])
+            frequency.update(record['words'])
+        c.execute('DELETE FROM intel_token_df')
+        c.executemany('INSERT INTO intel_token_df VALUES(?,?)', sorted(frequency.items()))
+        c.execute("INSERT OR REPLACE INTO intel_state VALUES('intel_token_documents',?)",
+                  (str(len(records)),))
+
+        member = dict(c.execute('SELECT evidence_id,story_id FROM intel_membership WHERE until IS NULL'))
+        # Evidence an analyst has already ruled on. `edit_membership`'s undo
+        # verifies that current membership still matches what the edit wrote and
+        # refuses otherwise, so rewriting these would strand every undo.
+        edited = set()
+        for before, after in c.execute('SELECT before_json,after_json FROM intel_edits WHERE undone IS NULL'):
+            edited |= set(json.loads(before)) | set(json.loads(after))
+        # Cases carrying a published judgement or an active watch. Moving
+        # evidence out of one — or into it — changes what that judgement covers.
+        judged = {row[0] for row in c.execute('SELECT DISTINCT story_id FROM intel_assessments')}
+        judged |= {row[0] for row in c.execute('SELECT DISTINCT story_id FROM intel_watches')}
+
+        now = time.time()
+        moved = skipped_edit = skipped_judged = 0
+        buckets = defaultdict(list)
+        for record in records:
+            key = (record['category'], record['region'], record['country'])
+            bucket = buckets[key]
+            current = member.get(record['id'])
+            if current is None:
+                continue                       # never grouped; nothing to move
+            if record['id'] in edited:
+                skipped_edit += 1
+            elif current in judged:
+                skipped_judged += 1
+            else:
+                # This row's own title is counted in `frequency`; discount it so
+                # rarity means "how often does anyone else say this", which is
+                # what it means at ingest, where the row is not yet indexed.
+                rare = anchors(record['words'],
+                               {word: frequency[word] - 1 for word in record['words']},
+                               len(records))
+                scores = {}
+                report = (record['words'], record['fingerprint'], record['publisher'])
+                for other in bucket:
+                    if abs(other['ts'] - record['ts']) > 2 * 86400:
+                        continue
+                    story = member.get(other['id'])
+                    if story is None or story in judged:
+                        continue
+                    score = same_event(report, (other['words'], other['fingerprint'],
+                                                other['publisher']), rare)
+                    if score is not None:
+                        scores[story] = max(score, scores.get(story, 0))
+                ranked = sorted(scores.items(), key=lambda pair: -pair[1])
+                # Same ambiguity margin as ingest: a report that fits two cases
+                # equally well is left where it is rather than guessed at.
+                if (ranked and (len(ranked) == 1 or ranked[0][1] - ranked[1][1] >= .1)
+                        and ranked[0][0] != current):
+                    c.execute('UPDATE intel_membership SET until=? WHERE evidence_id=? AND until IS NULL',
+                              (now, record['id']))
+                    c.execute('INSERT INTO intel_membership VALUES(?,?,?,NULL)',
+                              (record['id'], ranked[0][0], now))
+                    member[record['id']] = ranked[0][0]
+                    moved += 1
+            bucket.append(record)
+        emptied = c.execute("""SELECT count(*) FROM intel_stories s WHERE NOT EXISTS
+            (SELECT 1 FROM intel_membership m WHERE m.story_id=s.id AND m.until IS NULL)""").fetchone()[0]
+    log(f'regrouped {moved} of {len(records)} evidence rows;'
+        f' {skipped_edit} left to analyst edits, {skipped_judged} in assessed or watched cases;'
+        f' {emptied} cases now empty')
+    return dict(evidence=len(records), moved=moved, skipped_by_edit=skipped_edit,
+                skipped_by_assessment=skipped_judged, stories_emptied=emptied)
 
 
 def evidence(store, story_id, at=None):

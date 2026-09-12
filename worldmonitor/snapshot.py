@@ -7,6 +7,7 @@ the pattern AetherSense uses for presence.json.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import time
@@ -141,8 +142,13 @@ def build(store: Store, cfg: Config = CONFIG, now: float | None = None,
     }
 
 
-def write(store: Store, cfg: Config = CONFIG) -> Path:
-    doc = build(store, cfg)
+def write(store: Store, cfg: Config = CONFIG, doc: dict | None = None) -> Path:
+    """Publish the snapshot. `doc` lets a caller that already built one reuse it
+    rather than paying for a second full analysis; the returned document is
+    mutated in place with `case_delivery_id`, so a caller can pass it straight
+    on to the bake."""
+    if doc is None:
+        doc = build(store, cfg)
     block=doc['case_briefing']
     dependencies=[eid for packet in block['packets'] for eid in packet['supporting_evidence']+packet['contrary_evidence']]
     prepared=workstation.append(store,'delivery',dict(state='prepared',consumer='sentinel',block=block),dependencies=dependencies)
@@ -152,7 +158,13 @@ def write(store: Store, cfg: Config = CONFIG) -> Path:
     tmp = target.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(doc, indent=2, default=str))
     os.replace(tmp, target)
-    workstation.append(store,'delivery',dict(state='published',consumer='sentinel',block=block),
+    # The confirmation carries a hash, not a second copy of the block: ws_records
+    # has a no-delete trigger and is excluded from retention, so a full briefing
+    # duplicated every tick is undeletable weight. The prepared record above holds
+    # the content, and the two-phase pair stays intact — a failed os.replace still
+    # leaves the delivery at `prepared`, which is how a failed write is detected.
+    workstation.append(store,'delivery',dict(state='published',consumer='sentinel',
+                       block_sha256=hashlib.sha256(json.dumps(block,sort_keys=True,default=str).encode()).hexdigest()),
                        logical_id=prepared['logical_id'],dependencies=dependencies+[prepared['id']])
     return target
 

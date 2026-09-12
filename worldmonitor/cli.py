@@ -19,6 +19,8 @@ def _cmd_once(args) -> int:
     from .intelligence import bootstrap, publish
     bootstrap(d.store)
     publish(d.store)
+    from .workstation import maintenance
+    maintenance(d.store)
     # Same order as Daemon.tick: harvest before the write, or a one-shot run
     # publishes a briefing whose cards can never carry a photo.
     from . import media
@@ -26,13 +28,21 @@ def _cmd_once(args) -> int:
         media.harvest(d.store, CONFIG, log=print)
     except Exception as exc:
         print(f"media harvest failed: {type(exc).__name__}: {exc}")
-    from .snapshot import write
-    path = write(d.store, CONFIG)
+    from .snapshot import build, write
+    doc = build(d.store, CONFIG)
+    path = write(d.store, CONFIG, doc=doc)
     print(f"snapshot -> {path}")
     from .digest import write as write_digest
     dpath = write_digest(CONFIG)
     if dpath:
         print(f"digest   -> {dpath}")
+    # `once` published but never baked, which is how dashboard.html came to sit
+    # six days behind the snapshot beside it. Reuses the doc; never fatal.
+    from .web import bake
+    try:
+        print(f"dashboard -> {bake(d.store, CONFIG, snapshot=doc)}")
+    except Exception as exc:
+        print(f"dashboard bake failed: {type(exc).__name__}: {exc}")
     return 0
 
 
@@ -45,10 +55,17 @@ def _cmd_run(args) -> int:
 def _cmd_backfill(args) -> int:
     from .backfill import run
     run(hours=args.hours, cfg=CONFIG)
-    from .snapshot import write
-    write(Store(CONFIG), CONFIG)
+    from .snapshot import build, write
+    store = Store(CONFIG)
+    doc = build(store, CONFIG)
+    write(store, CONFIG, doc=doc)
     from .digest import write as write_digest
     write_digest(CONFIG)
+    from .web import bake
+    try:
+        bake(store, CONFIG, snapshot=doc)
+    except Exception as exc:
+        print(f"dashboard bake failed: {type(exc).__name__}: {exc}")
     return 0
 
 
@@ -266,8 +283,36 @@ def _cmd_index(args) -> int:
     if args.reconcile:
         store.reconcile_index(log=print)
         return 0
+    if args.regroup:
+        from .intelligence import regroup
+        regroup(store, log=print)
+        return 0
     n = store.index_backlog(log=print)
     print(f"indexed {n} events for search")
+    return 0
+
+
+def _cmd_archive(args) -> int:
+    """Archive one evidence row's permitted text, or expire what has aged out.
+
+    `archive_status` is reported at /api/workstation/v1/health, so without an
+    entry point the workstation reported on an archive nothing could fill.
+    """
+    from .workstation import archive_evidence, prune_archive
+    store = Store(CONFIG)
+    if args.prune:
+        status = prune_archive(store)
+        print(f"expired {status['deleted']} archived documents")
+    elif args.evidence_id:
+        try:
+            status = archive_evidence(store, args.evidence_id)
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    else:
+        print("give an evidence id, or --prune", file=sys.stderr)
+        return 2
+    print(f"archive: {status['bytes']} of {status['max_bytes']} bytes, {status['status']}")
     return 0
 
 
@@ -697,7 +742,18 @@ def main(argv: list[str] | None = None) -> int:
     p_idx = sub.add_parser("index", help="index unsearched events")
     p_idx.add_argument("--reconcile", action="store_true",
                        help="repair drift between events and the search index")
+    p_idx.add_argument("--regroup", action="store_true",
+                       help="re-apply the current case grouping rule to evidence"
+                            " already indexed; merge-only, and skips cases an"
+                            " analyst has edited, assessed or put under watch")
     p_idx.set_defaults(fn=_cmd_index)
+
+    p_arch = sub.add_parser("archive", help="archive one evidence row's permitted text")
+    p_arch.add_argument("evidence_id", nargs="?",
+                        help="evidence id, as returned by /api/workstation/v1/search")
+    p_arch.add_argument("--prune", action="store_true",
+                        help="expire archived documents past the retention window instead")
+    p_arch.set_defaults(fn=_cmd_archive)
 
     sub.add_parser(
         "migrate", help="promote CAMEO fields out of raw into columns"

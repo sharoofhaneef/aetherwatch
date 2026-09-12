@@ -80,14 +80,20 @@ class Daemon:
 
     def tick(self) -> dict[str, int]:
         results = self.sweep()
+        # Separately guarded: a failure indexing or publishing intelligence used to
+        # skip the workstation worker silently, which is how ws_worker_runs can stay
+        # empty while the tick reports success.
         try:
             from .intelligence import bootstrap, publish
             bootstrap(self.store)
             publish(self.store)
+        except Exception as exc:
+            self.log(f"intelligence update failed: {type(exc).__name__}: {exc}")
+        try:
             from .workstation import maintenance
             maintenance(self.store)
         except Exception as exc:
-            self.log(f"intelligence update failed: {type(exc).__name__}: {exc}")
+            self.log(f"workstation maintenance failed: {type(exc).__name__}: {exc}")
         # Ahead of the snapshot, so a thumbnail cached this cycle is one the
         # briefing can key on now instead of a minute later. Bounded per sweep
         # and never fatal: a briefing card without a photo is the normal case,
@@ -96,7 +102,10 @@ class Daemon:
             media.harvest(self.store, self.cfg, log=self.log)
         except Exception as exc:
             self.log(f"media harvest failed: {type(exc).__name__}: {exc}")
-        write_snapshot(self.store, self.cfg)
+        # One analysis per tick. Publishing and baking used to build the snapshot
+        # independently, running the whole analyzer twice every 60 seconds.
+        doc = build_snapshot(self.store, self.cfg)
+        write_snapshot(self.store, self.cfg, doc=doc)
         # The agent-sized reduction of what was just published. Best-effort and
         # never fatal, like the dashboard bake: the snapshot is the contract,
         # and a consumer that cannot read the digest still has that.
@@ -105,7 +114,8 @@ class Daemon:
         except Exception as exc:
             self.log(f"digest write failed: {type(exc).__name__}: {exc}")
         try:
-            bake_dashboard(self.store, self.cfg)
+            # After write_snapshot, so the baked page carries case_delivery_id.
+            bake_dashboard(self.store, self.cfg, snapshot=doc)
         except Exception as exc:   # a broken page must never stop collection
             self.log(f"dashboard bake failed: {type(exc).__name__}: {exc}")
         now = time.time()

@@ -448,16 +448,6 @@ def briefing(store, at=None, budget=1200):
     return block_for(packets)
 
 
-def publish_briefing(store, budget=1200):
-    """Publish via the existing atomic snapshot contract, not an implicit read."""
-    from dataclasses import replace
-    from . import snapshot
-    cfg=replace(store.cfg,sentinel_briefing_tokens=budget)
-    snapshot.write(store,cfg)
-    document=snapshot.read(cfg)
-    return dict(document['case_briefing'],delivery_id=document['case_delivery_id'])
-
-
 def acknowledge(store, delivery_id, consumer, receipt):
     """Operator-imported consumer receipt, never inferred from publication."""
     if not consumer or not receipt:

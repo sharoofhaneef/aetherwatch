@@ -188,8 +188,12 @@ def api_dossier(entity: str | None = None, days: Days = 2.0) -> str:
 
 def serve(host: str = "127.0.0.1", port: int = 8788, collect: bool = False) -> None:
     from .intelligence import bootstrap, publish
+    from .workstation import maintenance
     bootstrap(store())
     publish(store())
+    # Without this the worker never runs for a read-only `serve`, and
+    # /api/workstation/v1/health reports `not_running` forever.
+    maintenance(store())
     import threading
     stop=threading.Event()
     worker=None

@@ -72,8 +72,16 @@ def analyze(store,kind,at=None,region=''):
             WHERE source='gdelt' AND ts>=? AND ts<? AND ingested<=?'''+region_clause+''' AND actor1_code IS NOT NULL AND actor2_code IS NOT NULL
             GROUP BY actor1_code,actor2_code ORDER BY COUNT(*) DESC LIMIT 100''',args)
         total=store.query("SELECT count(*),sum(actor1_code IS NOT NULL AND actor2_code IS NOT NULL) FROM events WHERE source='gdelt' AND ts>=? AND ts<? AND ingested<=?"+region_clause,args)[0]
-        base.update(status='observed_subset' if counts else 'unavailable_actor_codes',actor_code_coverage=dict(total=total[0],coded=total[1] or 0),
+        # An empty window on a young corpus is not a corpus that cannot be coded.
+        # Actor codes are populated going forward only, so rows collected before
+        # that carry none and no backfill exists; reporting both cases as
+        # 'unavailable' makes a panel that is merely young read as broken.
+        coded_ever=store.query("SELECT count(*) FROM events WHERE source='gdelt' AND actor1_code IS NOT NULL AND actor2_code IS NOT NULL")[0][0]
+        base.update(status='observed_subset' if counts else 'awaiting_coded_events' if coded_ever else 'unavailable_actor_codes',
+            actor_code_coverage=dict(total=total[0],coded=total[1] or 0,coded_all_time=coded_ever),
             items=[dict(actor1_code=a,actor2_code=b,actor1_name=n1,actor2_name=n2,events=n,direction='actor1 to actor2',weak=n<10) for a,b,n1,n2,n in counts],
+            coverage_note=None if counts else ('Actor coding is live but no coded event falls in this window yet.' if coded_ever
+                else 'No collected event carries actor codes; coding applies to newly collected events only.'),
             qualification='Directed coded actor pairs, with stored names retained. Historical names are not actor codes. Incomplete collection cannot establish a rate change.')
         return base
     if kind=='amplification':

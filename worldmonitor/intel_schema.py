@@ -55,4 +55,11 @@ CREATE TABLE IF NOT EXISTS collection_runs (
 );
 CREATE INDEX IF NOT EXISTS collection_runs_source ON collection_runs(source, attempted);
 CREATE TABLE IF NOT EXISTS intel_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+-- How many indexed titles each token appears in. Grouping needs to know which
+-- shared words discriminate: a templated corpus ("magnitude", "km", "forest")
+-- would otherwise merge distinct events on their boilerplate alone. The running
+-- document total lives in intel_state under 'intel_token_documents'.
+CREATE TABLE IF NOT EXISTS intel_token_df (
+ token TEXT PRIMARY KEY, docs INTEGER NOT NULL
+);
 """

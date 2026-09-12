@@ -94,12 +94,121 @@ class IntelligenceTests(unittest.TestCase):
         self.assertEqual(len(intel.evidence(self.store,sid,cutoff)),1)
         intel.edit_membership(self.store,operation='undo',edit_id=merged['edit_id'])
         self.assertEqual(len(intel.evidence(self.store,sid)),1)
-        self.add(self.event('two'))
+        self.add(self.event('two',raw={'feed':'Second publisher'}))
         rows=intel.evidence(self.store,sid)
         split=intel.edit_membership(self.store,operation='split',story_id=sid,evidence_ids=[rows[-1]['id']])
         self.assertEqual(len(intel.evidence(self.store,split['story_id'])),1)
         intel.edit_membership(self.store,operation='undo',edit_id=split['edit_id'])
         self.assertEqual(len(intel.evidence(self.store,sid)),2)
+
+    def test_cross_outlet_reports_form_one_case(self):
+        """Two outlets describing one event differently belong in one case."""
+        sid=self.add(self.event('first','Amazon cargo plane crashes at Miami airport killing five',
+                                raw={'feed':'first-outlet'}))
+        self.add(self.event('second','At least five dead after Amazon cargo plane crashes at Miami airport',
+                            raw={'feed':'second-outlet'}))
+        self.assertEqual(len(intel.evidence(self.store,sid)),2)
+
+    def test_unrelated_reports_of_one_category_stay_apart(self):
+        sid=self.add(self.event('first',raw={'feed':'first-outlet'}))
+        self.add(self.event('second','Parliament debates the new budget as the election result is disputed',
+                            raw={'feed':'second-outlet'}))
+        self.assertEqual(len(intel.evidence(self.store,sid)),1)
+        self.assertEqual(len(intel.stories(self.store)),2)
+
+    def test_templated_feed_needs_a_rare_anchor_to_group(self):
+        """Boilerplate cannot carry a merge; a place name can.
+
+        Every title here has the same shape, so containment alone would fuse
+        unrelated earthquakes. Only the shared place name is rare enough to say
+        two agencies described the same event.
+        """
+        template='Green earthquake (Magnitude 4.1M, Depth:10km) in %s'
+        for n,place in enumerate(('Tolmachevo','Nikolayevsk','Yelizovo','Ossora')):
+            self.add(self.event('agency-one-%d'%n,template%place,category='seismic',
+                                raw={'feed':'agency-one'}))
+        # A second agency, different wording, on a place already filed: the
+        # place name is the anchor and these are one quake.
+        self.add(self.event('agency-two-known',
+                            'Earthquake of magnitude 4.1 recorded at depth near Tolmachevo',
+                            category='seismic',raw={'feed':'agency-two'}))
+        # Same wording, a place never filed: only boilerplate is shared.
+        self.add(self.event('agency-two-new',
+                            'Earthquake of magnitude 4.1 recorded at depth near Kholmsk',
+                            category='seismic',raw={'feed':'agency-two'}))
+        sizes=sorted(len(intel.evidence(self.store,s['id'])) for s in intel.stories(self.store))
+        self.assertEqual(sizes,[1,1,1,1,2])
+
+    def test_repeat_notifications_of_one_alert_stay_one_case(self):
+        """An agency re-emitting an ongoing alert repeats itself word for word.
+
+        It also does so under a fresh uid, so the dedupe path never catches it.
+        Identical wording is one notification restated, and grouping it does not
+        need a second publisher — otherwise every re-notification of one fire
+        becomes its own case.
+        """
+        alert='Green forest fire notification in Mozambique'
+        sid=self.add(self.event('alert-1',alert,category='wildfire',raw={'feed':'gdacs'}))
+        for n in range(2,6):
+            self.add(self.event('alert-%d'%n,alert,category='wildfire',raw={'feed':'gdacs'}))
+        self.assertEqual(len(intel.evidence(self.store,sid)),5)
+        self.assertEqual(len(intel.stories(self.store)),1)
+        # A different fire from the same feed is a different alert, not this one.
+        self.add(self.event('other-fire','Green forest fire notification in Angola',
+                            category='wildfire',raw={'feed':'gdacs'}))
+        self.assertEqual(len(intel.stories(self.store)),2)
+        self.assertEqual(len(intel.evidence(self.store,sid)),5)
+
+    def test_short_headline_does_not_bridge_unrelated_cases(self):
+        """A six-token headline scores high containment against anything.
+
+        Containment divides by the shorter title, so these two share four words
+        and score .67 — yet the overlap is a fifth of everything said. Both real
+        titles; left to containment alone they fused the 9/11 anniversary and an
+        unrelated CIA release into one case.
+        """
+        hub=self.add(self.event('hub','Al-Qaida: 25 years after 9/11',raw={'feed':'first-outlet'}))
+        self.add(self.event('other',"49 days before 9/11 a businessman took the Twin Towers"
+                                    " lease and 25 years later rebuilding nears its end",
+                            raw={'feed':'second-outlet'}))
+        self.assertEqual(len(intel.evidence(self.store,hub)),1)
+        # The same floor must not cost a genuine pair: these two agree on most
+        # of what either says, so they belong together.
+        pair=self.add(self.event('cia-one','CIA releases dozens of presidential daily briefs'
+                                           ' on Bin Laden and al-Qaida from before 9/11',
+                                 raw={'feed':'third-outlet'}))
+        self.add(self.event('cia-two','CIA releases dozens of presidential daily briefs'
+                                      ' on Laden and al-Qaeda',raw={'feed':'fourth-outlet'}))
+        self.assertEqual(len(intel.evidence(self.store,pair)),2)
+
+    def test_regroup_merges_history_the_gate_missed(self):
+        """A retuned gate reaches evidence already indexed only through regroup."""
+        with patch.object(intel,'MIN_CONTAINMENT',1.01):   # as if under a stricter rule
+            sid=self.add(self.event('first','Amazon cargo plane crashes at Miami airport killing five',
+                                    raw={'feed':'first-outlet'}))
+            self.add(self.event('second','At least five dead after Amazon cargo plane crashes at Miami airport',
+                                raw={'feed':'second-outlet'}))
+        self.assertEqual(len(intel.evidence(self.store,sid)),1)
+        report=intel.regroup(self.store)
+        self.assertEqual(report['moved'],1)
+        self.assertEqual(report['stories_emptied'],1)
+        self.assertEqual(len(intel.evidence(self.store,sid)),2)
+        # Idempotent: a second pass has nothing left to move.
+        self.assertEqual(intel.regroup(self.store)['moved'],0)
+
+    def test_regroup_leaves_assessed_cases_alone(self):
+        """Moving evidence would change what a published assessment covers."""
+        with patch.object(intel,'MIN_CONTAINMENT',1.01):
+            sid=self.add(self.event('first',raw={'feed':'first-outlet'}))
+            self.add(self.event('second','Shipping disrupted after an oil tanker was attacked in the Suez canal',
+                                raw={'feed':'second-outlet'}))
+        self.healthy()
+        intel.publish(self.store)
+        self.assertTrue(self.store.query('SELECT count(*) FROM intel_assessments')[0][0])
+        report=intel.regroup(self.store)
+        self.assertEqual(report['moved'],0)
+        self.assertEqual(report['skipped_by_assessment'],2)
+        self.assertEqual(len(intel.evidence(self.store,sid)),1)
 
     def test_impact_is_qualified_and_location_scoped(self):
         sid=self.add(self.event())
