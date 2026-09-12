@@ -1,0 +1,203 @@
+<div id="aw-design-canvas">
+  <style>
+    #aw-design-canvas {
+      --aw-ink: #071017;
+      --aw-panel: #0d1922;
+      --aw-raised: #142631;
+      --aw-line: #24404c;
+      --aw-text: #e7f0f2;
+      --aw-muted: #91a8b1;
+      --aw-faint: #647f89;
+      --aw-cyan: #5fd4d0;
+      --aw-amber: #e0b070;
+      --aw-red: #e06a70;
+      --aw-green: #86d4a8;
+      --aw-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+      --aw-mono: "JetBrains Mono", Consolas, monospace;
+      color: var(--aw-text);
+      font: 400 14px/1.45 var(--aw-sans);
+      background: transparent;
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    #aw-design-canvas * { box-sizing: border-box; }
+    #aw-design-canvas button,
+    #aw-design-canvas input,
+    #aw-design-canvas select { font: inherit; }
+    #aw-design-canvas button { cursor: pointer; }
+    #aw-design-canvas button:focus-visible,
+    #aw-design-canvas input:focus-visible,
+    #aw-design-canvas select:focus-visible { outline: 2px solid var(--aw-cyan); outline-offset: 2px; }
+    .aw-window { background: var(--aw-ink); border: 1px solid var(--aw-line); box-shadow: 0 20px 60px #0008; overflow: hidden; }
+    .aw-topbar { min-height: 64px; display: flex; align-items: center; gap: 24px; padding: 12px 18px; border-bottom: 1px solid var(--aw-line); background: var(--aw-panel); }
+    .aw-mark { min-width: 150px; letter-spacing: .18em; font-weight: 500; font-size: 13px; }
+    .aw-mark small { display: block; color: var(--aw-muted); letter-spacing: .08em; font: 400 10px var(--aw-mono); margin-top: 3px; }
+    .aw-search { flex: 1; max-width: 530px; display: flex; align-items: center; gap: 10px; background: var(--aw-ink); border: 1px solid var(--aw-line); padding: 9px 12px; color: var(--aw-muted); }
+    .aw-search input { width: 100%; border: 0; outline: 0; color: var(--aw-text); background: transparent; }
+    .aw-search kbd { color: var(--aw-faint); font: 11px var(--aw-mono); white-space: nowrap; }
+    .aw-fresh { margin-left: auto; color: var(--aw-muted); font-size: 12px; white-space: nowrap; }
+    .aw-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--aw-green); margin-right: 7px; }
+    .aw-top-actions { display: flex; gap: 6px; }
+    .aw-icon-button, .aw-nav-button, .aw-segment button, .aw-inspector button { color: var(--aw-muted); background: transparent; border: 1px solid transparent; padding: 7px 9px; }
+    .aw-icon-button:hover, .aw-nav-button:hover, .aw-segment button:hover, .aw-inspector button:hover { color: var(--aw-text); border-color: var(--aw-line); background: var(--aw-raised); }
+    .aw-body { display: grid; grid-template-columns: 176px minmax(0, 1fr) 310px; min-height: 650px; }
+    .aw-nav { padding: 18px 12px; border-right: 1px solid var(--aw-line); background: #09141b; }
+    .aw-nav-label { padding: 8px 10px; color: var(--aw-faint); font: 10px var(--aw-mono); letter-spacing: .12em; text-transform: uppercase; }
+    .aw-nav-button { display: block; width: 100%; text-align: left; margin: 2px 0; }
+    .aw-nav-button[aria-current="page"] { color: var(--aw-cyan); background: #16333a; border-color: #28555d; }
+    .aw-nav-button span { float: right; color: var(--aw-faint); font: 11px var(--aw-mono); }
+    .aw-nav-bottom { margin-top: 210px; border-top: 1px solid var(--aw-line); padding-top: 14px; }
+    .aw-main { min-width: 0; background: var(--aw-ink); }
+    .aw-workspace-head { display: flex; justify-content: space-between; gap: 20px; align-items: end; padding: 24px 26px 18px; }
+    .aw-kicker { color: var(--aw-cyan); text-transform: uppercase; letter-spacing: .14em; font: 10px var(--aw-mono); }
+    .aw-workspace-head h1 { margin: 5px 0 3px; font-size: 26px; line-height: 1.15; font-weight: 400; }
+    .aw-workspace-head p { margin: 0; color: var(--aw-muted); max-width: 600px; }
+    .aw-segment { display: flex; border: 1px solid var(--aw-line); background: var(--aw-panel); }
+    .aw-segment button[aria-pressed="true"] { color: var(--aw-ink); background: var(--aw-cyan); }
+    .aw-canvas-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(260px, .8fr); gap: 1px; background: var(--aw-line); border-top: 1px solid var(--aw-line); border-bottom: 1px solid var(--aw-line); }
+    .aw-map { min-height: 330px; position: relative; overflow: hidden; background: #091821; }
+    .aw-map-grid { position: absolute; inset: 0; opacity: .45; background-image: linear-gradient(#21404a 1px, transparent 1px), linear-gradient(90deg, #21404a 1px, transparent 1px); background-size: 42px 42px; transform: perspective(520px) rotateX(52deg) scale(1.4) translateY(55px); transform-origin: center bottom; }
+    .aw-map-orbit { position: absolute; width: 370px; height: 210px; left: 27%; top: 21%; border: 1px solid #397a7c; border-radius: 50%; transform: rotate(-21deg); opacity: .8; }
+    .aw-map-orbit.two { width: 250px; height: 145px; left: 40%; top: 33%; border-color: #765f4a; transform: rotate(28deg); }
+    .aw-map-line { position: absolute; height: 1px; background: #4c7779; transform-origin: left; opacity: .7; }
+    .aw-map-line.one { width: 280px; left: 24%; top: 50%; transform: rotate(-18deg); }
+    .aw-map-line.two { width: 210px; left: 48%; top: 35%; transform: rotate(62deg); background: #906d4f; }
+    .aw-map-point { position: absolute; width: 10px; height: 10px; border: 2px solid var(--aw-cyan); background: var(--aw-ink); border-radius: 50%; box-shadow: 0 0 0 5px #5fd4d022; }
+    .aw-map-point.a { left: 38%; top: 40%; }
+    .aw-map-point.b { left: 62%; top: 57%; border-color: var(--aw-amber); box-shadow: 0 0 0 5px #e0b07022; }
+    .aw-map-point.c { left: 74%; top: 30%; border-color: var(--aw-red); box-shadow: 0 0 0 5px #e06a7022; }
+    .aw-map-caption { position: absolute; left: 18px; bottom: 16px; color: var(--aw-muted); font: 11px var(--aw-mono); }
+    .aw-map-legend { position: absolute; top: 15px; left: 18px; color: var(--aw-muted); font: 10px var(--aw-mono); letter-spacing: .04em; }
+    .aw-map-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; background: var(--aw-cyan); }
+    .aw-map-legend i.amber { background: var(--aw-amber); margin-left: 12px; }
+    .aw-map-legend i.red { background: var(--aw-red); margin-left: 12px; }
+    .aw-change-list { background: var(--aw-panel); padding: 18px; }
+    .aw-change-list h2, .aw-inspector h2 { font-size: 13px; font-weight: 500; margin: 0 0 13px; }
+    .aw-change { display: block; width: 100%; text-align: left; color: var(--aw-text); background: transparent; border: 0; border-top: 1px solid var(--aw-line); padding: 13px 0; }
+    .aw-change:hover, .aw-change[aria-pressed="true"] { background: #142631; margin: 0 -8px; padding-left: 8px; padding-right: 8px; }
+    .aw-change strong { display: block; font-weight: 400; margin-bottom: 4px; }
+    .aw-change small { color: var(--aw-muted); }
+    .aw-state { float: right; font: 10px var(--aw-mono); color: var(--aw-amber); }
+    .aw-state.red { color: var(--aw-red); }
+    .aw-support { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--aw-line); }
+    .aw-support section { background: var(--aw-panel); padding: 16px 18px; min-height: 100px; }
+    .aw-support label { display: block; color: var(--aw-muted); font: 10px var(--aw-mono); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 9px; }
+    .aw-support strong { font-size: 18px; font-weight: 400; }
+    .aw-support p { margin: 5px 0 0; color: var(--aw-muted); font-size: 12px; }
+    .aw-inspector { border-left: 1px solid var(--aw-line); background: var(--aw-panel); padding: 20px; }
+    .aw-inspector-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; border-bottom: 1px solid var(--aw-line); padding-bottom: 15px; margin-bottom: 17px; }
+    .aw-inspector h3 { font-size: 18px; font-weight: 400; margin: 5px 0 0; }
+    .aw-close { font-size: 11px; }
+    .aw-inspector-block { border-bottom: 1px solid var(--aw-line); padding: 0 0 16px; margin-bottom: 16px; }
+    .aw-inspector-block h4 { color: var(--aw-muted); font: 10px var(--aw-mono); text-transform: uppercase; letter-spacing: .1em; margin: 0 0 8px; }
+    .aw-inspector-block p { margin: 0; color: var(--aw-text); }
+    .aw-inspector-block small { display: block; color: var(--aw-muted); margin-top: 6px; }
+    .aw-source { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; font-size: 12px; border-bottom: 1px solid #1a3039; }
+    .aw-source span:last-child { color: var(--aw-muted); font: 10px var(--aw-mono); }
+    .aw-badge { display: inline-block; padding: 3px 6px; color: var(--aw-cyan); border: 1px solid #326a70; font: 10px var(--aw-mono); }
+    .aw-badge.amber { color: var(--aw-amber); border-color: #795f3f; }
+    .aw-timebar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 18px; padding: 13px 18px; border-top: 1px solid var(--aw-line); background: #0a151d; color: var(--aw-muted); }
+    .aw-timebar strong { color: var(--aw-text); font-weight: 400; }
+    .aw-time-track { height: 3px; background: #29404a; position: relative; }
+    .aw-time-track:before { content: ""; position: absolute; left: 22%; right: 16%; top: 0; height: 3px; background: var(--aw-cyan); }
+    .aw-time-track:after { content: ""; position: absolute; left: 63%; top: -4px; width: 11px; height: 11px; border-radius: 50%; background: var(--aw-cyan); box-shadow: 0 0 0 4px #5fd4d022; }
+    .aw-timebar small { font: 10px var(--aw-mono); }
+    .aw-design-note { display: flex; justify-content: space-between; gap: 18px; color: var(--aw-muted); font-size: 12px; padding: 12px 2px 0; }
+    .aw-design-note strong { color: var(--aw-text); font-weight: 400; }
+    @media (max-width: 900px) {
+      .aw-body { grid-template-columns: 150px minmax(0, 1fr); }
+      .aw-inspector { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--aw-line); }
+      .aw-canvas-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 620px) {
+      .aw-topbar { flex-wrap: wrap; gap: 10px; }
+      .aw-search { order: 3; flex-basis: 100%; max-width: none; }
+      .aw-body { display: block; }
+      .aw-nav { display: flex; overflow-x: auto; gap: 5px; border-right: 0; border-bottom: 1px solid var(--aw-line); }
+      .aw-nav-label, .aw-nav-bottom { display: none; }
+      .aw-nav-button { width: auto; white-space: nowrap; }
+      .aw-workspace-head { display: block; }
+      .aw-segment { margin-top: 16px; display: inline-flex; }
+      .aw-support { grid-template-columns: 1fr; }
+      .aw-timebar { grid-template-columns: 1fr; gap: 8px; }
+    }
+  </style>
+
+  <div class="aw-window" aria-label="AETHERWATCH design canvas">
+    <header class="aw-topbar">
+      <div class="aw-mark">AETHERWATCH<small>OBSERVATORY / LOCAL</small></div>
+      <label class="aw-search" aria-label="Global search"><span aria-hidden="true">⌕</span><input placeholder="Search cases, evidence, regions…"><kbd>/</kbd></label>
+      <div class="aw-fresh"><span class="aw-dot"></span>COLLECTING · 2m ago</div>
+      <div class="aw-top-actions"><button class="aw-icon-button" type="button" aria-label="Toggle compact density">≡</button><button class="aw-icon-button" type="button" aria-label="Settings">⋯</button></div>
+    </header>
+
+    <div class="aw-body">
+      <nav class="aw-nav" aria-label="Primary navigation">
+        <div class="aw-nav-label">Workspace</div>
+        <button class="aw-nav-button" type="button" aria-current="page">Overview <span>⌂</span></button>
+        <button class="aw-nav-button" type="button">Daily <span>03</span></button>
+        <button class="aw-nav-button" type="button">Investigate <span>12</span></button>
+        <button class="aw-nav-button" type="button">Patterns <span>07</span></button>
+        <button class="aw-nav-button" type="button">Watchlist <span>04</span></button>
+        <button class="aw-nav-button" type="button">Sources <span>28</span></button>
+        <div class="aw-nav-bottom"><button class="aw-nav-button" type="button">Settings</button></div>
+      </nav>
+
+      <main class="aw-main">
+        <section class="aw-workspace-head">
+          <div><div class="aw-kicker">Overview · global signal field</div><h1>What changed since yesterday?</h1><p>Map-led orientation with evidence-led follow-through. Illustrative fixture data for design review.</p></div>
+          <div class="aw-segment" role="group" aria-label="Overview period"><button type="button" aria-pressed="true">24h</button><button type="button" aria-pressed="false">7d</button><button type="button" aria-pressed="false">30d</button></div>
+        </section>
+        <div class="aw-canvas-grid">
+          <section class="aw-map" aria-label="Illustrative signal map">
+            <div class="aw-map-grid"></div><div class="aw-map-orbit"></div><div class="aw-map-orbit two"></div><div class="aw-map-line one"></div><div class="aw-map-line two"></div>
+            <div class="aw-map-legend"><i></i>reported change <i class="amber"></i>thin coverage <i class="red"></i>urgent supported</div>
+            <button class="aw-map-point a" type="button" aria-label="Select Eastern Europe signal"></button><button class="aw-map-point b" type="button" aria-label="Select Red Sea signal"></button><button class="aw-map-point c" type="button" aria-label="Select Pacific signal"></button>
+            <div class="aw-map-caption">SCHEMATIC REGION VIEW · LOCATION PRECISION VARIES</div>
+          </section>
+          <section class="aw-change-list" aria-label="Ranked changes"><h2>Ranked changes <span style="float:right;color:var(--aw-muted);font:10px var(--aw-mono)">12 findings</span></h2>
+            <button class="aw-change" type="button" aria-pressed="true"><span class="aw-state">FRESH</span><strong>Seismic activity pattern near Eastern Europe</strong><small>14 evidence · 5 source domains · 18m ago</small></button>
+            <button class="aw-change" type="button"><span class="aw-state">FRESH</span><strong>Flood reporting rises across northern UK</strong><small>23 evidence · 3 official sources · 42m ago</small></button>
+            <button class="aw-change" type="button"><span class="aw-state">THIN</span><strong>Shipping disruption signals in Red Sea</strong><small>8 evidence · independence untested · 1h ago</small></button>
+            <button class="aw-change" type="button"><span class="aw-state red">URGENT</span><strong>Pacific eruption reports require review</strong><small>6 evidence · hazard source present · 2h ago</small></button>
+          </section>
+        </div>
+        <section class="aw-support" aria-label="Coverage state summary"><section><label>Collection freshness</label><strong>92%</strong><p>26 of 28 sources current</p></section><section><label>Evidence coverage</label><strong>Mixed</strong><p>2 regions have thin baselines</p></section><section><label>Knowledge mode</label><strong>Current</strong><p>Switch to replay from the time bar</p></section></section>
+      </main>
+
+      <aside class="aw-inspector" aria-label="Evidence inspector"><div class="aw-inspector-head"><div><div class="aw-kicker">Selected finding</div><h3>Eastern Europe seismic pattern</h3></div><button class="aw-inspector aw-close" type="button">Close</button></div>
+        <div class="aw-inspector-block"><h4>Assessment</h4><p>Activity is elevated relative to this installation’s recent baseline.</p><small><span class="aw-badge">SUPPORTED</span> 14 retained evidence items</small></div>
+        <div class="aw-inspector-block"><h4>What supports it</h4><div class="aw-source"><span>USGS event reports</span><span>6 items</span></div><div class="aw-source"><span>Regional observatories</span><span>4 items</span></div><div class="aw-source"><span>GDELT coverage</span><span>4 items</span></div></div>
+        <div class="aw-inspector-block"><h4>Limits</h4><p>Source diversity is measured by domain, not independence. Exact incident location is unavailable.</p><small><span class="aw-badge amber">CAVEAT RETAINED</span></small></div>
+        <div class="aw-inspector-block"><h4>Next actions</h4><button class="aw-nav-button" type="button">Open investigation →</button><button class="aw-nav-button" type="button">Compare with previous period →</button><button class="aw-nav-button" type="button">Save to watchlist →</button></div>
+      </aside>
+    </div>
+    <footer class="aw-timebar"><strong>Current knowledge</strong><div class="aw-time-track" aria-label="Illustrative time range"></div><small>01 Sep 2026 — 12 Sep 2026 · LIVE</small></footer>
+  </div>
+  <div class="aw-design-note"><span><strong>Design canvas:</strong> overview → select finding → inspect evidence → investigate.</span><span>Fresh · stale · thin · empty states use the same shell.</span></div>
+
+  <script>
+    (() => {
+      const root = document.getElementById('aw-design-canvas');
+      const state = { density: 'comfortable', accent: '#5fd4d0' };
+      const render = () => {
+        root.style.setProperty('--aw-cyan', state.accent);
+        root.style.setProperty('--aw-panel', state.density === 'compact' ? '#0b161e' : '#0d1922');
+        root.querySelector('.aw-window').style.setProperty('font-size', state.density === 'compact' ? '13px' : '14px');
+      };
+      render();
+      if (globalThis.Tweak) {
+        const tweak = new Tweak({ container: root, onChange: render });
+        tweak.addSelect(state, 'density', { label: 'Density', options: ['comfortable', 'compact'] });
+        tweak.addColorPicker(state, 'accent', { label: 'Selection accent', reference: '--aw-cyan' });
+      }
+      root.querySelectorAll('.aw-change').forEach((button) => button.addEventListener('click', () => {
+        root.querySelectorAll('.aw-change').forEach((item) => item.setAttribute('aria-pressed', item === button ? 'true' : 'false'));
+      }));
+      root.querySelectorAll('.aw-segment button').forEach((button) => button.addEventListener('click', () => {
+        root.querySelectorAll('.aw-segment button').forEach((item) => item.setAttribute('aria-pressed', item === button ? 'true' : 'false'));
+      }));
+    })();
+  </script>
+</div>

@@ -1,0 +1,17 @@
+{
+  "tool": "built-in image_gen",
+  "edits": [
+    {
+      "concept": "Watchfloor",
+      "changes": "Remove unsupported case HIGH badge; observed chips and borders green; ISS at supplied -8.39,39.34 in orbital blue; Tehran conflict red; map caption explicitly schematic."
+    },
+    {
+      "concept": "Comparison Board",
+      "changes": "Remove imprecise index bars and tracks; dim weak signal rows and borders; replace Latest development with Selected development."
+    },
+    {
+      "concept": "Watch / Investigate",
+      "changes": "Remove unsupported case HIGH badge; dim weak signal rows; add MEASURED posture chip; retain 4,755 cases and 51 assessments."
+    }
+  ]
+}
