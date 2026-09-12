@@ -72,8 +72,39 @@ Actor1Code/Actor2Code are read going forward only, and the suite asserts that hi
 actor *names* are never coerced into codes, so dyad analytics covers newly ingested events
 only. No backfill was invented.
 
-Not verified, unchanged from the previous gate: no live source validation and no Sentinel
-consumption validation have occurred; no collector sweep, source activation, remote
-exposure or default UI switch was made. The `workstation sources` output shows the GDELT
-collector already failing with a 404 on a 2026-09-11 slice; that is a pre-existing
-collector condition, untouched and uninvestigated here.
+Not verified at the time of this entry: no live source validation and no Sentinel
+consumption validation have occurred; no source activation, remote exposure or default UI
+switch was made. The `workstation sources` output showed the GDELT collector failing with
+a 404 on a 2026-09-11 slice; that was pre-existing and is addressed in the entry below.
+
+## 2026-09-12 — GDELT collector 404 fixed; one live collection run
+
+`lastupdate.txt` announces a slice a couple of minutes before the CDN serves the zip, so
+the announced URL can 404 when the collector asks for it. Evidence that this is a
+publishing race and not a missing slice: the failing URL (`20260911221500`, requested at
+22:11 UTC) serves 200 now at 65,038 bytes; local time is within 1.7 s of GDELT's own
+`Date` header, so no clock skew; and twelve consecutive probes of `lastupdate.txt` plus
+the zip it names all returned 200, with the announced stamp consistently 2-4 minutes ahead
+of wall clock.
+
+Impact was total rather than partial: `lastupdate.txt` exposes only the newest slice, so a
+single 404 failed the entire run. The one GDELT run on record had failed exactly this way,
+which is why the corpus had collected nothing since 2026-09-11.
+
+Fix: on a 404 for the announced slice, fall back to the newest slice actually published,
+walking back up to an hour, and carry a `Batch` warning so the fallback appears in the run
+history instead of passing silently. The announced stamp is left unrecorded so backfill
+still fills it. Scope was kept deliberately narrow — only 404 is caught, so a 500, a
+timeout or an exhausted fallback still fails the run loudly. `fetch_slice` and the backfill
+path were not touched; backfill already skips individual bad slices.
+
+Verified: normal live collect returned 523 events; a simulated 404 on the announced slice
+fell back to the previous slice (720 events) and emitted the warning; an injected 500 still
+propagated; an all-404 CDN still raised; a malformed stamp yields no fallback candidates.
+All five test scripts still pass.
+
+One live collection cycle was then run (`worldmonitor once`) — this *is* a collector sweep,
+so the previous entry's "no collector sweep" statement no longer holds. GDELT now records
+`ok=1`, 523 fetched, 523 new, no error, with the newest event at 2026-09-12 00:45 UTC. 443
+rows now carry real CAMEO codes and dyad analytics returns real pairs. Unrelated and
+untouched: `uk_flood` timed out during that same cycle, a pre-existing condition.
