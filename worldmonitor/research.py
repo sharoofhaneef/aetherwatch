@@ -106,6 +106,7 @@ def _row_to_hit(r: Sequence) -> dict:
         "category": r[3], "region": r[4], "severity": round(r[5], 3),
         "title": r[6], "url": r[7], "country": r[8],
         "outlet": raw.get("feed"),
+        "image_url": raw.get("image") if isinstance(raw.get("image"), str) else None,
         "outlet_country": outlet.country if outlet else None,
         "outlet_kind": outlet.kind if outlet else None,
         "tone": raw.get("tone"), "goldstein": raw.get("goldstein"),

@@ -44,6 +44,16 @@ class ResearchTests(unittest.TestCase):
         points = series(self.store, entity='iran', source='rss', region='MIDDLE_EAST', category='headline')
         self.assertEqual(sum(count for _, count in points), 1)
 
+    def test_search_preserves_publisher_image(self):
+        import json
+        with sqlite3.connect(self.store.cfg.db_path) as conn:
+            conn.execute("UPDATE events SET raw = ? WHERE uid = 'wanted'",
+                         (json.dumps({"image": "https://example.org/report.jpg"}),))
+        hits = self.client.get('/api/search?days=1').json()['hits']
+        by_id = {hit['uid']: hit for hit in hits}
+        self.assertEqual(by_id['wanted']['image_url'], 'https://example.org/report.jpg')
+        self.assertIsNone(by_id['other']['image_url'])
+
     def test_invalid_api_bounds(self):
         for url in ('search?limit=-1', 'search?limit=501', 'search?days=nan', 'entity/IRAN?days=0', 'spikes?hours=0', 'series?bucket_hours=0', 'series?days=inf', 'leadlag?a=x&b=y&max_lag=-1'):
             with self.subTest(url=url):
