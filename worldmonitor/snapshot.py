@@ -23,6 +23,14 @@ from .store import Store
 from . import workstation
 
 
+# The plot layer's window and cap. Published in `map_coverage` so a surface can
+# state what it is actually showing: a map that silently drops the rest of a busy
+# window while its caption implies it holds everything is the same class of error
+# as a stale reading presented as current.
+MAP_WINDOW_H = 6
+MAP_CAP = 500
+
+
 def build(store: Store, cfg: Config = CONFIG, now: float | None = None,
           known_at: float | None = None) -> dict[str, Any]:
     """Assemble the published document.
@@ -79,17 +87,33 @@ def build(store: Store, cfg: Config = CONFIG, now: float | None = None,
 
     # Plot layer: a wider, thinner slice than the feed list, so the map shows
     # the shape of the last few hours rather than only the last sweep.
-    map_points = [
-        {"lat": e["lat"], "lon": e["lon"], "severity": round(e["severity"], 3),
-         "category": e["category"]}
-        for e in sorted(store.events_since(now - 6 * 3600, limit=4000,
+    # `uid` and nothing else of the record: a point must be able to open its
+    # evidence, but the title and url of 500 rows would roughly triple the
+    # largest block in a document polled every 60 seconds. The identity travels;
+    # the evidence is fetched when a point is actually opened.
+    # `lat is not None` is what keeps publisher headlines off the map. It is not
+    # incidental: no RSS row in the corpus carries a coordinate, because a wire
+    # story names a region and never a site, and plotting a region centroid as a
+    # precise position is the invented precision PLAN-interface.md:31 forbids.
+    plotted = [
+        {"uid": e["uid"], "lat": e["lat"], "lon": e["lon"],
+         "severity": round(e["severity"], 3), "category": e["category"]}
+        for e in sorted(store.events_since(now - MAP_WINDOW_H * 3600, limit=4000,
                                           known_at=known_at),
                         key=lambda e: e["severity"])
         if e["lat"] is not None and e["category"] != "orbital"
-    ][-500:]
+    ]
+    map_points = plotted[-MAP_CAP:]
 
     return {
         "schema_version": SNAPSHOT_SCHEMA_VERSION,
+        "map_coverage": {
+            "window_hours": MAP_WINDOW_H,
+            "cap": MAP_CAP,
+            "plotted": len(map_points),
+            # Coordinate-bearing rows the window held before the cap applied.
+            "eligible": len(plotted),
+        },
         "callsign": CALLSIGN,
         "producer": f"worldmonitor/{__version__}",
         "generated_at": now,

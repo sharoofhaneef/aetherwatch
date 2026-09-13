@@ -32,6 +32,8 @@ let renderedFeed = '';
 let coastlines = [];
 let coastError = '';
 let points = [];
+let selectedUid = '';
+let evidenceToken = 0;
 let projection = 'globe';
 let longitude = 15;
 let latitude = 12;
@@ -139,6 +141,7 @@ function renderSnapshot() {
     $('dial-arc').style.strokeDashoffset = '302';
     setText('dial-label', 'Posture index unavailable');
     points = [];
+    clearSelection();
     renderedFeed = '';
     updateGlobeContent(missing);
     return;
@@ -180,6 +183,8 @@ function renderSnapshot() {
     <div><span class="label">GENERATED AT</span><p>${esc(stamp(doc.generated_at))}</p></div>`;
   renderSignals(doc);
   points = rows(doc.map_points).filter(point => finite(point.lat) && finite(point.lon) && Math.abs(point.lat) <= 90 && Math.abs(point.lon) <= 180);
+  // A selection cannot survive a snapshot that no longer plots it.
+  if (selectedUid && !points.some(point => point.uid === selectedUid)) clearSelection();
   updateGlobeContent();
   renderedSnapshot = doc.generated_at;
 }
@@ -330,11 +335,30 @@ function humanHours(hours) {
 
 function updateGlobeContent(message = '') {
   setText('globe-count', snapshot && !forcedState ? `${points.length} coordinate-bearing positions` : 'positions unavailable');
+  setText('map-coverage', coverageSentence());
   $('globe-empty').hidden = points.length > 0 && !coastError;
   setText('globe-empty', message || coastError || 'No coordinate-bearing evidence supplied. Geographic coverage is unavailable.');
   $('globe-legend').innerHTML = [...new Set(points.map(point => point.category))].sort().map(category =>
     `<li style="--point-color:var(${categoryToken(category)})"><i aria-hidden="true"></i>${esc(human(category))}</li>`).join('');
   drawGlobe();
+}
+
+function coverageSentence() {
+  if (!snapshot || forcedState) return 'Plot coverage unavailable.';
+  const coverage = snapshot.map_coverage;
+  if (!coverage || !finite(coverage.window_hours)) {
+    // An older snapshot cannot say what its plot layer covers. Saying so beats
+    // stating a window this page assumed.
+    return 'This snapshot does not state the window its plot layer covers.';
+  }
+  const window = `the last ${coverage.window_hours} hours`;
+  // The cap is the part worth stating: a map showing 500 of a busy window's
+  // rows, captioned as though it held them all, is a quiet overstatement.
+  const capped = finite(coverage.eligible) && finite(coverage.cap) && coverage.eligible > coverage.cap
+    ? ` Capped at ${coverage.cap} of ${coverage.eligible} eligible, keeping the most severe.`
+    : '';
+  return `Plotting ${coverage.plotted ?? points.length} coordinate-bearing records from ${window}.${capped}`
+    + ' Records without a published coordinate are counted regionally and are not on this map.';
 }
 
 function project(lon, lat) {
@@ -374,8 +398,103 @@ function drawGlobe() {
     `<path class="graticule" d="${grid.map(geoPath).join('')}"/><path class="coast" d="${coastlines.map(geoPath).join('')}"/>` +
     points.map(point => {
       const position = project(point.lon, point.lat);
-      return position[2] ? `<circle class="map-point" style="--point-color:var(${categoryToken(point.category)})" cx="${position[0].toFixed(1)}" cy="${position[1].toFixed(1)}" r="2"><title>${esc(human(point.category))}: ${fmt(point.lat, 3)}, ${fmt(point.lon, 3)}</title></circle>` : '';
+      if (!position[2]) return '';
+      const chosen = point.uid && point.uid === selectedUid;
+      return `<circle class="map-point${chosen ? ' selected' : ''}" style="--point-color:var(${categoryToken(point.category)})" cx="${position[0].toFixed(1)}" cy="${position[1].toFixed(1)}" r="${chosen ? 4 : 2}"${point.uid ? ` data-uid="${esc(point.uid)}"` : ''}><title>${esc(human(point.category))}: ${fmt(point.lat, 3)}, ${fmt(point.lon, 3)}</title></circle>`;
     }).join('');
+}
+
+// --- the selected position ---------------------------------------------------
+//
+// `map_points` carries a uid and nothing else of the record, so opening a point
+// is a request rather than a lookup in memory. That is deliberate: inlining 500
+// titles and urls would roughly triple the largest block in a document this page
+// re-fetches every 60 seconds, to carry evidence for the one point somebody
+// eventually clicks.
+
+function clearSelection() {
+  const had = selectedUid !== '';
+  selectedUid = '';
+  evidenceToken += 1;  // abandons an in-flight request rather than letting it land
+  const panel = $('point-evidence');
+  // renderSnapshot calls this on its no-data path, so a missing element here
+  // would abort the whole render and take every other panel down with it. A
+  // browser holding a cached index.html against a newer app.js is enough to
+  // reach that, and one absent panel must not cost the surface.
+  if (!panel) return;
+  panel.dataset.state = 'idle';
+  $('point-body').hidden = true;
+  $('point-empty').hidden = false;
+  setText('point-empty', 'No position selected. Choose a point to open the record behind it.');
+  // Redraw here rather than at each call site: dropping the selection without
+  // it leaves the highlight on the globe contradicting the empty panel.
+  if (had) drawGlobe();
+}
+
+async function selectPoint(uid) {
+  if (!points.some(candidate => candidate.uid === uid)) return;
+  selectedUid = uid;
+  drawGlobe();
+
+  const panel = $('point-evidence');
+  const body = $('point-body');
+  // A sweep across the panel being queried, never a spinner over the page: the
+  // rest of the surface is still showing real data and has not gone uncertain.
+  panel.dataset.state = 'querying';
+  body.hidden = true;
+  $('point-empty').hidden = false;
+  setText('point-empty', 'Opening the record behind this position…');
+
+  const token = ++evidenceToken;
+  try {
+    const record = await request(`/api/event/${encodeURIComponent(uid)}`);
+    if (token !== evidenceToken) return;  // a later selection already won
+    renderEvidence(record);
+  } catch (error) {
+    if (token !== evidenceToken) return;
+    panel.dataset.state = 'unavailable';
+    body.hidden = true;
+    $('point-empty').hidden = false;
+    // 404 here is not a broken link: the position is plotted from the snapshot,
+    // which can outlive the row in a corpus that ages out. Say that rather than
+    // implying the evidence never existed.
+    setText('point-empty', /HTTP 404/.test(error.message)
+      ? 'This position is plotted from the current snapshot, but its record is no longer held in the corpus.'
+      : `The record behind this position could not be opened: ${error.message}.`);
+  }
+}
+
+function renderEvidence(record) {
+  const panel = $('point-evidence');
+  const body = $('point-body');
+  const field = (label, value) => `<dt>${esc(label)}</dt><dd>${value}</dd>`;
+  body.innerHTML =
+    field('Report', link(record.title || 'Untitled report', record.url)) +
+    field('Source', esc(human(record.source))) +
+    field('Category', esc(human(record.category))) +
+    field('Region', esc(human(record.region))) +
+    field('Country', esc(record.country || 'not stated by the source')) +
+    field('Reported position', `<span class="num">${fmt(record.lat, 4)}, ${fmt(record.lon, 4)}</span>`) +
+    field('Severity', num(record.severity, 3)) +
+    field('Event time', `<span class="num">${esc(stamp(record.ts))}</span>`);
+  panel.dataset.state = 'loaded';
+  $('point-empty').hidden = true;
+  body.hidden = false;
+}
+
+function stepSelection(direction) {
+  if (!points.length) return;
+  const current = points.findIndex(point => point.uid === selectedUid);
+  const next = (current + direction + points.length * 2) % points.length;
+  const target = points[next];
+  if (!target || !target.uid) return;
+  // Bring it into view, otherwise stepping can select a point on the far side
+  // of the globe and nothing visible changes.
+  longitude = target.lon;
+  latitude = Math.max(-80, Math.min(80, target.lat));
+  lastInteraction = performance.now();
+  velocity = 0;
+  selectPoint(target.uid);
 }
 
 function animateGlobe(time) {
@@ -470,14 +589,17 @@ function setup() {
   });
   const globe = $('globe');
   globe.setAttribute('tabindex', '0');
-  globe.setAttribute('aria-label', 'Observed positions. Arrow keys rotate, plus and minus zoom. Positions are not evidence links.');
+  globe.setAttribute('aria-label', 'Observed positions. Arrow keys rotate, plus and minus zoom, N and P step through plotted positions, Escape clears the selection. Selecting a position opens the record behind it.');
+  let dragTravel = 0;
   globe.addEventListener('pointerdown', event => {
     drag = { x: event.clientX, y: event.clientY };
+    dragTravel = 0;
     velocity = 0;
     globe.setPointerCapture(event.pointerId);
   });
   globe.addEventListener('pointermove', event => {
     if (!drag) return;
+    dragTravel += Math.abs(event.clientX - drag.x) + Math.abs(event.clientY - drag.y);
     velocity = (event.clientX - drag.x) * .3;
     longitude -= velocity;
     latitude = Math.max(-80, Math.min(80, latitude + (event.clientY - drag.y) * .25));
@@ -487,6 +609,13 @@ function setup() {
   });
   const release = () => { drag = null; velocity = -velocity; lastInteraction = performance.now(); };
   globe.addEventListener('pointerup', release);
+  globe.addEventListener('click', event => {
+    // A rotation ends in a pointerup too, so only a near-stationary press is a
+    // selection; 6px of travel is slop for a trackpad, not a drag.
+    if (dragTravel > 6) return;
+    const uid = event.target instanceof Element ? event.target.closest('[data-uid]')?.dataset.uid : null;
+    if (uid) selectPoint(uid); else clearSelection();
+  });
   globe.addEventListener('pointercancel', () => { drag = null; velocity = 0; });
   globe.addEventListener('wheel', event => {
     event.preventDefault();
@@ -494,6 +623,18 @@ function setup() {
     lastInteraction = performance.now();
   }, { passive: false });
   globe.addEventListener('keydown', event => {
+    // Stepping rather than 500 tab stops: every plotted point is reachable, and
+    // the evidence panel is a live region, so the selection is announced.
+    if (event.key === 'n' || event.key === 'p') {
+      event.preventDefault();
+      stepSelection(event.key === 'n' ? 1 : -1);
+      return;
+    }
+    if (event.key === 'Escape' && selectedUid) {
+      event.preventDefault();
+      clearSelection();
+      return;
+    }
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '+', '-', '='].includes(event.key)) return;
     event.preventDefault();
     longitude += event.key === 'ArrowLeft' ? -8 : event.key === 'ArrowRight' ? 8 : 0;

@@ -112,13 +112,22 @@
             <p class="stage-empty" id="globe-empty" hidden></p>
           </div>
           <ul class="legend" id="globe-legend"></ul>
+          <div class="evidence" id="point-evidence" data-state="idle" aria-live="polite">
+            <h3 class="evidence-h">SELECTED POSITION</h3>
+            <p class="note" id="point-empty">No position selected. Choose a point to open the
+              record behind it.</p>
+            <dl class="evidence-body" id="point-body" hidden></dl>
+          </div>
           <p class="note precision">
             <strong>LOCATION PRECISION</strong> &mdash; only sources that publish coordinates are
-            plotted (USGS, GDACS, EONET, GDELT, ISS). Publisher headlines carry a region, never a
-            site, so they are counted regionally rather than drawn as a point. A plotted point is
-            a position and not a link to its evidence: <code>snapshot.map_points</code> carries no
-            record identity.
+            plotted: USGS, GDACS, EONET and GDELT. Publisher headlines carry a region, never a
+            site, so they are counted regionally and never drawn as a point. The ISS track is
+            collected and carries a coordinate, but it is a spacecraft's position rather than a
+            place where something happened, so it is not drawn on the ground map either. Each
+            plotted point resolves to the single record it came from; a point is one report at its
+            own reported position, not an aggregate and not a region.
           </p>
+          <p class="note" id="map-coverage">Plot coverage has not loaded.</p>
         </section>
 
         <section class="panel" id="state-panel" aria-labelledby="state-h">

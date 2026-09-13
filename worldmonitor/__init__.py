@@ -7,4 +7,4 @@ consumers (the sentinel layer).
 
 __version__ = "0.1.0"
 CALLSIGN = "AETHERWATCH"
-SNAPSHOT_SCHEMA_VERSION = 5   # 5 adds bounded `case_briefing`; legacy blocks remain
+SNAPSHOT_SCHEMA_VERSION = 6   # 6 adds `uid` to map_points; 5 added bounded `case_briefing`

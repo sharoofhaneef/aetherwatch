@@ -710,6 +710,26 @@ class Store:
             )
             return c.total_changes
 
+    def event(self, uid: str, known_at: float | None = None) -> dict | None:
+        """One event by uid, or None. What a plotted point resolves to.
+
+        `known_at` is honoured for the same reason every other as-of read
+        honours it: a point plotted on a replayed snapshot must not open a row
+        the installation had not collected by that instant. Returning it would
+        be lookahead wearing a timestamp, which is exactly what `_known` exists
+        to prevent.
+        """
+        clause, extra = _known(known_at)
+        rows = self.query(
+            "SELECT uid, ts, source, category, title, severity, lat, lon, region,"
+            " country, url FROM events WHERE uid = ?" + clause + " LIMIT 1",
+            (uid,) + extra,
+        )
+        if not rows:
+            return None
+        cols = "uid ts source category title severity lat lon region country url".split()
+        return dict(zip(cols, rows[0]))
+
     def physical_events(self, since_ts: float, limit: int = 200,
                         known_at: float | None = None) -> list[dict]:
         """Instrument and agency reports — the feeds nobody has to choose to cover."""

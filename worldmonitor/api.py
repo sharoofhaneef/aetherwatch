@@ -119,6 +119,37 @@ def digest() -> dict:
         raise HTTPException(503, f"digest unreadable: {exc}") from exc
 
 
+@app.get("/api/event/{uid}")
+def api_event(uid: str, at: str | None = None) -> dict:
+    """The evidence behind one plotted point.
+
+    `map_points` carries a uid and nothing else of the record, because inlining
+    500 titles and urls would roughly triple the largest block in a document
+    polled every 60 seconds. So a point resolves here when it is opened, which
+    is the only time the evidence is needed.
+
+    The uid is validated as hex rather than passed through: it arrives from a
+    document, and a document is not a trusted source of identifiers. `at` is
+    accepted so a point opened from a replayed snapshot resolves against what
+    the installation had collected by that instant, not against everything it
+    knows now.
+    """
+    if not re.fullmatch(r"[0-9a-f]{16}", uid):
+        raise HTTPException(404, "not an event id")
+    known_at = None
+    if at is not None:
+        try:
+            known_at = parse_instant(at)
+        except ValueError as exc:
+            raise HTTPException(400, f"bad instant {at!r}: {exc}") from exc
+    row = store().event(uid, known_at=known_at)
+    if row is None:
+        # Distinct from a malformed id: this one is well-formed and simply not
+        # held -- aged out of the corpus, or not yet collected at `at`.
+        raise HTTPException(404, "no event with that id")
+    return row
+
+
 @app.get("/media/{key}")
 def thumbnail(key: str) -> FileResponse:
     """One cached publisher thumbnail, by the key the briefing already carries.
