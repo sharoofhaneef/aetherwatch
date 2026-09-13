@@ -55,6 +55,8 @@ function link(title, url) {
   return valid ? `<a href="${esc(valid)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>` : esc(title);
 }
 
+const SENTINEL_ORIGIN = 'http://127.0.0.1:8743';
+
 async function request(url, kind = 'json', options = {}) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
@@ -270,19 +272,61 @@ function renderSources() {
 }
 
 async function probePresence() {
+  // Sentinel answers /api/world/probe with the state its own poller measured,
+  // and grants this origin permission to read the header. Probing its root, as
+  // this did before the route existed, could only ever return an opaque
+  // response - so the header was unreadable and the panel could never say more
+  // than "reachable".
+  //
+  // The catch is that a CORS-mode request rejects identically whether Sentinel
+  // is stopped or merely running a build without the route: no response reaches
+  // us either way. So a rejection falls back to the opaque probe, which proves
+  // exactly one thing - that something is listening - and that is the honest
+  // difference between DISCONNECTED and UNREACHABLE.
   try {
-    // Opaque success proves reachability only, never an established integration.
-    const response = await request('http://127.0.0.1:8743', 'probe', { mode: 'no-cors', credentials: 'omit' });
-    const connected = response.type !== 'opaque' && response.ok && response.headers.get('X-Sentinel-World-State') === 'connected';
+    const response = await request(`${SENTINEL_ORIGIN}/api/world/probe`, 'probe', { credentials: 'omit' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const header = response.headers.get('X-Sentinel-World-State');
+    const body = await response.json().catch(() => ({}));
+    const connected = header === 'connected';
     $('presence').dataset.link = connected ? 'connected' : 'disconnected';
     setText('presence-state', connected ? 'CONNECTED' : 'DISCONNECTED');
-    setText('presence-note', connected ? 'Integration acknowledged by Sentinel.' : 'Host reachable; integration not confirmed.');
+    setText('presence-note', presenceNote(header, body));
+  } catch (error) {
+    await probeReachability(error);
+  }
+}
+
+async function probeReachability(cause) {
+  try {
+    // Opaque success proves reachability only, never an established integration.
+    await request(SENTINEL_ORIGIN, 'probe', { mode: 'no-cors', credentials: 'omit' });
+    $('presence').dataset.link = 'disconnected';
+    setText('presence-state', 'DISCONNECTED');
+    setText('presence-note', 'Sentinel is running but is not exposing the world-state probe.');
   } catch (error) {
     $('presence').dataset.link = 'unreachable';
     setText('presence-state', 'UNREACHABLE');
-    setText('presence-note', `Probe failed: ${error.message}.`);
+    setText('presence-note', `Nothing is answering on ${SENTINEL_ORIGIN}: ${cause.message}.`);
   }
 }
+
+function presenceNote(header, body) {
+  if (header === 'connected') {
+    const age = typeof body.age_hours === 'number' ? ` Its last reading is ${humanHours(body.age_hours)} old.` : '';
+    return `Sentinel is reading this digest.${age}`;
+  }
+  if (header === 'degraded') return `Sentinel is wired but cannot read the digest: ${body.detail || 'no detail given'}`;
+  if (header === 'unknown') return 'Sentinel is wired but has not read the digest yet.';
+  return 'Sentinel answered without a world-state header; integration not confirmed.';
+}
+
+function humanHours(hours) {
+  if (hours < 1) return `${Math.max(Math.round(hours * 60), 1)} minutes`;
+  if (hours < 48) return `${Math.round(hours)} hours`;
+  return `${Math.round(hours / 24)} days`;
+}
+
 
 function updateGlobeContent(message = '') {
   setText('globe-count', snapshot && !forcedState ? `${points.length} coordinate-bearing positions` : 'positions unavailable');
