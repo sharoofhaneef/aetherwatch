@@ -51,8 +51,15 @@ function renderMatrix(){
  const host=$('connection-matrix');if(!host)return;
  const sources=[...new Set(records.map(r=>r.source))],regions=[...new Set(records.map(r=>r.region))];
  $('matrix-count').textContent=records.length+' RECORDS';
- if(!records.length){host.innerHTML='<p class="empty">No records to connect in this scope.</p>';$('matrix-records').innerHTML='';return;}
+ if(!records.length){matrixCell=null;host.innerHTML='<p class="empty">No records to connect in this scope.</p>';$('matrix-records').innerHTML='';return;}
  const links=sources.flatMap(s=>regions.map(r=>({s,r,n:records.filter(x=>x.source===s&&x.region===r).length}))).filter(x=>x.n);
+ /* A drill-down belongs to the table it was opened from. Changing scope rebuilds
+    the matrix from the new records, but matrixCell survived the rebuild, so the
+    panel kept a header naming a feed and region with "0 records" and a Clear
+    button, under a table where that cell was no longer drawn. Drop the selection
+    when its cell is gone. A cell that is still drawn always has records behind
+    it, so the empty header cannot come back by another route. */
+ if(matrixCell&&!links.some(x=>x.s===matrixCell.source&&x.r===matrixCell.region))matrixCell=null;
  const sourceTotals=Object.fromEntries(sources.map(s=>[s,records.filter(x=>x.source===s).length]));
  const regionTotals=Object.fromEntries(regions.map(r=>[r,records.filter(x=>x.region===r).length]));
  const svgW=820, svgH=Math.max(225,Math.max(sources.length,regions.length)*38+30), leftX=198,rightX=624;
