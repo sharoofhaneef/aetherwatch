@@ -271,25 +271,67 @@ def graph_overview(store,query=None,at=None,limit=200):
                 legend='Each case is a cluster. Select a case to expand documented evidence. Counts apply to the current search page, not importance or certainty.')
 
 
+# One pass may mark at most this many conclusions for review. Not a tuning knob:
+# it is the backstop for the amplification described below, so that a shape
+# nobody predicted cannot spend an hour writing records before anyone notices.
+REVIEW_CAP = 500
+
+
 def correction_reviews(store):
-    """Transitive review markers; corrections do not reverse assessments."""
+    """Transitive review markers; corrections do not reverse assessments.
+
+    A review marker is an *output* of this pass, so it must never become an
+    input to it. It used to: `append` writes a dependency edge from each cited
+    parent to the new record, so every marker this pass created became an edge
+    the next pass walked. When the same wire story was revised twice, the
+    closure from the second correction reached every marker the first had
+    created, and marked each of them in turn.
+
+    Measured on this corpus before the guard below: 83 corrections, of which six
+    had closures of 62,023 / 62,022 / 13,990 / 13,989 / 160 / 18, for 152,202
+    targets in a single pass. Two uids with four evidence rows apiece were the
+    whole trigger. The record count went from 39 markers on one day to 76,147 the
+    next, and it doubled every run - `maintenance` took over thirty minutes and
+    exhausted memory before finishing.
+
+    So the walk skips `review` records entirely. They are markers about other
+    records, never subjects in their own right, and excluding them is what makes
+    the pass converge instead of compound.
+    """
     with store._conn() as c:
         corrections=rows(c,'''SELECT a.id AS old,b.id AS new,b.ingested FROM intel_evidence a
           JOIN intel_evidence b ON a.uid=b.uid AND (b.ingested>a.ingested OR (b.ingested=a.ingested AND b.rowid>a.rowid))
           WHERE NOT EXISTS (SELECT 1 FROM intel_evidence x WHERE x.uid=a.uid AND x.rowid>a.rowid AND x.rowid<b.rowid)
           ORDER BY b.ingested DESC''')
+        # Hoisted: it never depended on the correction, so the old placement
+        # re-read and re-parsed the whole assessment table once per correction.
+        legacy=rows(c,'SELECT id,story_id,document FROM intel_assessments WHERE created<=?',(time.time(),))
+    cited={}
+    for assessment in legacy:
+        for evidence_id in json.loads(assessment['document']).get('evidence_ids',[]):
+            cited.setdefault(evidence_id,[]).append(assessment['id'])
+
     created=[]
     for correction in corrections:
         with store._conn() as c:
             affected=[r[0] for r in c.execute('''WITH RECURSIVE affected(id) AS (
-              SELECT child FROM ws_dependencies WHERE parent=? UNION
-              SELECT d.child FROM ws_dependencies d JOIN affected a ON d.parent=a.id)
+              SELECT d.child FROM ws_dependencies d
+                JOIN ws_records r ON r.id=d.child AND r.kind<>'review'
+               WHERE d.parent=?
+              UNION
+              SELECT d.child FROM ws_dependencies d
+                JOIN ws_records r ON r.id=d.child AND r.kind<>'review'
+                JOIN affected a ON d.parent=a.id)
               SELECT id FROM affected''',(correction['old'],))]
-            legacy=rows(c,'SELECT id,story_id,document FROM intel_assessments WHERE created<=?',(time.time(),))
-        for assessment in legacy:
-            if correction['old'] in json.loads(assessment['document']).get('evidence_ids',[]):
-                affected.append(assessment['id'])
+        affected.extend(cited.get(correction['old'],[]))
         for target in set(affected):
+            if len(created)>=REVIEW_CAP:
+                # Said out loud rather than trimmed quietly: a pass that stopped
+                # early has left conclusions unmarked, and silence about that is
+                # the same error as an empty panel reading as an all-clear.
+                print(f'correction_reviews: stopped at the {REVIEW_CAP}-marker cap; '
+                      f'later corrections were not examined this pass', flush=True)
+                return created
             key=correction['new']+':'+target
             with store._conn() as c:
                 exists=c.execute("SELECT 1 FROM ws_records WHERE kind='review' AND json_extract(document,'$.key')=?",(key,)).fetchone()
