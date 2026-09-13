@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {AvatarController,sampleCue} from '../controller.js';
+const wait=()=>new Promise(r=>setTimeout(r,15));
+class FakeAudio{paused=true;currentTime=0;plays=0;pause(){this.paused=true;}async play(){this.plays++;this.paused=false;}}
+const sample={text:'Hello',audio:'intro.wav',cues:[{start:.1,end:.4,shape:'A'}]};
+test('speaks after thinking and rests on completion',async()=>{const audio=new FakeAudio(),states=[];const c=new AvatarController({audio,onState:s=>states.push(s),delay:0});c.playUtterance(sample);assert.equal(c.state,'thinking');await wait();assert.equal(c.state,'speaking');audio.currentTime=.2;assert.ok(c.getMouth().open>0);audio.onended();assert.equal(c.state,'idle');assert.equal(c.getMouth().open,0);assert.deepEqual(states,['idle','thinking','speaking','idle']);});
+test('stop cancels queued speech and clears mouth',async()=>{const audio=new FakeAudio(),c=new AvatarController({audio,delay:0});c.playUtterance(sample);c.stop();await wait();assert.equal(audio.plays,0);assert.equal(c.state,'idle');assert.equal(c.utterance,null);});
+test('rapid replacement plays only latest utterance',async()=>{const audio=new FakeAudio(),c=new AvatarController({audio,delay:0});c.playUtterance(sample);const oldEnd=audio.onended;c.playUtterance({...sample,audio:'second.wav'});await wait();oldEnd();assert.equal(c.state,'speaking');assert.equal(audio.src,'second.wav');assert.equal(audio.plays,1);c.stop();});
+test('rejected playback returns to idle and reports failure',async()=>{const audio=new FakeAudio();audio.play=()=>Promise.reject(Error('denied'));let message;const c=new AvatarController({audio,delay:0,onError:m=>message=m});c.playUtterance(sample);await wait();assert.equal(c.state,'idle');assert.match(message,/Audio could not start/);});
+test('late playback promise cannot restore speaking after stop',async()=>{const audio=new FakeAudio();let resolve;audio.play=()=>new Promise(r=>resolve=r);const c=new AvatarController({audio,delay:0});c.playUtterance(sample);await wait();c.stop();resolve();await wait();assert.equal(c.state,'idle');});
+test('cue silence and unknown shapes remain closed',()=>{assert.equal(sampleCue(sample.cues,0).open,0);assert.equal(sampleCue(sample.cues,.4).open,0);assert.equal(sampleCue([{start:0,end:1,shape:'?'}],.5).open,0);assert.ok(sampleCue(sample.cues,.2).open>sampleCue(sample.cues,.105).open);});
+test('invalid states fail without changing state',()=>{const c=new AvatarController({audio:new FakeAudio()});assert.throws(()=>c.setState('unknown'));assert.equal(c.state,'idle');});

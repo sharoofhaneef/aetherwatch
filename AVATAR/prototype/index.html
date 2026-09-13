@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sentinel · Presence</title><meta name="description" content="A local, animated Sentinel voice prototype."><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="face-stage.css"></head>
+<body>
+<header><a class="brand" href="./">SENTINEL<span>PERSONAL INTELLIGENCE</span></a><div class="local"><i></i> LOCAL PROTOTYPE</div></header>
+<main>
+ <section class="stage" aria-label="Animated Sentinel avatar">
+  <div class="stage-heading"><span class="eyebrow">PRESENCE / 02</span><h1>Intelligence,<br><em>taking shape.</em></h1></div>
+  <button id="reassemble" class="reassemble" title="Replay the hologram assembly">↻ <span>Reassemble</span></button>
+  <canvas id="avatar" aria-label="Blue holographic Sentinel face"></canvas>
+  <div id="render-error" role="alert" hidden>3D rendering is unavailable. Try a browser with WebGL 2 enabled. You can still play the voice samples.</div>
+  <div class="stage-footer"><span>VOICE / ZIRA</span><span>HOLOGRAPHIC PRESENCE</span></div>
+ </section>
+ <section class="console" aria-label="Conversation controls">
+  <div class="status"><span id="state-dot"></span><span id="state" role="status">Ready</span></div>
+  <h2 class="sr-only">Talk with Sentinel</h2>
+  <div class="prompts">
+   <button data-prompt="intro"><span class="number">01</span><span>Introduce yourself<small>A first hello</small></span><span class="arrow">↗</span></button>
+   <button data-prompt="capabilities"><span class="number">02</span><span>What can you do?<small>A sense of possibility</small></span><span class="arrow">↗</span></button>
+   <button data-prompt="briefing"><span class="number">03</span><span>Give me a briefing<small>Fictional monitoring example</small></span><span class="arrow">↗</span></button>
+  </div>
+  <div class="transcript"><span class="eyebrow">SENTINEL</span><p id="transcript" aria-live="polite">“I'm here. Let's begin.”</p><div class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div></div>
+  <div class="actions"><button id="listen" aria-describedby="mic-note">Hold to talk <span>◎</span></button><button id="stop" aria-label="Stop speech and listening">■ <span>Stop</span></button></div>
+  <p id="mic-note" class="note">Optional microphone preview. Reacts to your voice; does not record or understand it.</p>
+  <p id="message" role="status"></p>
+  <label class="motion"><input id="motion" type="checkbox"> Reduce ambient motion</label>
+  <div class="demo-note">SCRIPTED VOICE DEMO <span>No live AI or monitoring connection.</span></div>
+ </section>
+</main><footer><span>IDEAS. SYSTEMS. A BRIGHTER YOU.</span><span>Rendered on your device.</span></footer>
+<script type="module" src="app.js"></script>
+</body></html>

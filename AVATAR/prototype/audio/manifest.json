@@ -1,0 +1,2061 @@
+﻿[
+    {
+        "visemes":  [
+                        {
+                            "start":  0,
+                            "duration":  0.11,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  0.11,
+                            "duration":  0.084999999999999992,
+                            "viseme":  12
+                        },
+                        {
+                            "start":  0.19499999999999998,
+                            "duration":  0.06,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  0.255,
+                            "duration":  0.069999999999999993,
+                            "viseme":  14
+                        },
+                        {
+                            "start":  0.325,
+                            "duration":  0.22,
+                            "viseme":  8
+                        },
+                        {
+                            "start":  0.54499999999999993,
+                            "duration":  0.835,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  1.38,
+                            "duration":  0.11,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  1.49,
+                            "duration":  0.049999999999999996,
+                            "viseme":  2
+                        },
+                        {
+                            "start":  1.49,
+                            "duration":  0.049999999999999996,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  1.5899999999999999,
+                            "duration":  0.13,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  1.72,
+                            "duration":  0.13,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  1.8499999999999999,
+                            "duration":  0.069999999999999993,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  1.92,
+                            "duration":  0.055,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  1.9749999999999999,
+                            "duration":  0.049999999999999996,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  2.025,
+                            "duration":  0.04,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  2.065,
+                            "duration":  0.049999999999999996,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  2.1149999999999998,
+                            "duration":  0.065,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  2.1799999999999997,
+                            "duration":  0.16999999999999998,
+                            "viseme":  14
+                        },
+                        {
+                            "start":  2.35,
+                            "duration":  0.835,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  3.185,
+                            "duration":  0.11,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  3.295,
+                            "duration":  0.069999999999999993,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  3.3649999999999998,
+                            "duration":  0.08,
+                            "viseme":  18
+                        },
+                        {
+                            "start":  3.445,
+                            "duration":  0.04,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  3.485,
+                            "duration":  0.08,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  3.565,
+                            "duration":  0.055,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  3.6199999999999997,
+                            "duration":  0.075,
+                            "viseme":  14
+                        },
+                        {
+                            "start":  3.695,
+                            "duration":  0.06,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  3.755,
+                            "duration":  0.049999999999999996,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  3.8049999999999997,
+                            "duration":  0.049999999999999996,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  3.855,
+                            "duration":  0.13,
+                            "viseme":  18
+                        },
+                        {
+                            "start":  3.985,
+                            "duration":  0.06699999999999999,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  3.985,
+                            "duration":  0.06699999999999999,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  4.12,
+                            "duration":  0.099999999999999992,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  4.22,
+                            "duration":  0.08,
+                            "viseme":  18
+                        },
+                        {
+                            "start":  4.3,
+                            "duration":  0.034999999999999996,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  4.335,
+                            "duration":  0.055,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  4.39,
+                            "duration":  0.099999999999999992,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  4.49,
+                            "duration":  0.04,
+                            "viseme":  3
+                        },
+                        {
+                            "start":  4.5299999999999994,
+                            "duration":  0.099999999999999992,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  4.63,
+                            "duration":  0.065,
+                            "viseme":  2
+                        },
+                        {
+                            "start":  4.63,
+                            "duration":  0.065,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  4.76,
+                            "duration":  0.08,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  4.84,
+                            "duration":  0.105,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  4.9449999999999994,
+                            "duration":  0.125,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  5.0699999999999994,
+                            "duration":  0.15,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  5.22,
+                            "duration":  0.13,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  5.35,
+                            "duration":  0.099999999999999992,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  5.45,
+                            "duration":  0.04,
+                            "viseme":  3
+                        },
+                        {
+                            "start":  5.4899999999999993,
+                            "duration":  0.065,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  5.555,
+                            "duration":  0.084999999999999992,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  5.64,
+                            "duration":  0.065,
+                            "viseme":  7
+                        },
+                        {
+                            "start":  5.705,
+                            "duration":  0.084999999999999992,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  5.79,
+                            "duration":  0.09,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  5.88,
+                            "duration":  0.049999999999999996,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  5.88,
+                            "duration":  0.049999999999999996,
+                            "viseme":  16
+                        },
+                        {
+                            "start":  5.9799999999999995,
+                            "duration":  0.069999999999999993,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  6.05,
+                            "duration":  0.105,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  6.1549999999999994,
+                            "duration":  0.15,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  6.305,
+                            "duration":  0.13,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  6.435,
+                            "duration":  0.065,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  6.5,
+                            "duration":  0.049999999999999996,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  6.55,
+                            "duration":  0.065,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  6.6149999999999993,
+                            "duration":  0.04,
+                            "viseme":  3
+                        },
+                        {
+                            "start":  6.6549999999999994,
+                            "duration":  0.055,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  6.71,
+                            "duration":  0.08,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  6.79,
+                            "duration":  0.09,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  6.88,
+                            "duration":  0.04,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  6.92,
+                            "duration":  0.08,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  7,
+                            "duration":  0.055,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  7.055,
+                            "duration":  0.11499999999999999,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  7.17,
+                            "duration":  0.06,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  7.2299999999999995,
+                            "duration":  0.16999999999999998,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  7.3999999999999995,
+                            "duration":  0.145,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  7.545,
+                            "duration":  0.835,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  8.379999999999999,
+                            "duration":  0.11,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  8.49,
+                            "duration":  0.11,
+                            "viseme":  18
+                        },
+                        {
+                            "start":  8.6,
+                            "duration":  0.065,
+                            "viseme":  3
+                        },
+                        {
+                            "start":  8.665,
+                            "duration":  0.065,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  8.73,
+                            "duration":  0.08,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  8.8099999999999987,
+                            "duration":  0.11,
+                            "viseme":  2
+                        },
+                        {
+                            "start":  8.8099999999999987,
+                            "duration":  0.11,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  9.03,
+                            "duration":  0.445,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  9.475,
+                            "duration":  0.04,
+                            "viseme":  17
+                        },
+                        {
+                            "start":  9.5149999999999988,
+                            "duration":  0.069999999999999993,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  9.5849999999999991,
+                            "duration":  0.105,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  9.69,
+                            "duration":  0.06,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  9.75,
+                            "duration":  0.069999999999999993,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  9.82,
+                            "duration":  0.06,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  9.879999999999999,
+                            "duration":  0.145,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  10.025,
+                            "duration":  0.065,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  10.09,
+                            "duration":  0.125,
+                            "viseme":  3
+                        },
+                        {
+                            "start":  10.215,
+                            "duration":  0.09,
+                            "viseme":  14
+                        },
+                        {
+                            "start":  10.305,
+                            "duration":  0.09,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  10.395,
+                            "duration":  0.06,
+                            "viseme":  14
+                        },
+                        {
+                            "start":  10.455,
+                            "duration":  0.075,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  10.53,
+                            "duration":  0.06,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  10.59,
+                            "duration":  0.03,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  10.62,
+                            "duration":  0.105,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  10.725,
+                            "duration":  0.06,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  10.785,
+                            "duration":  0.049999999999999996,
+                            "viseme":  18
+                        },
+                        {
+                            "start":  10.834999999999999,
+                            "duration":  0.09,
+                            "viseme":  12
+                        },
+                        {
+                            "start":  10.924999999999999,
+                            "duration":  0.06,
+                            "viseme":  2
+                        },
+                        {
+                            "start":  10.924999999999999,
+                            "duration":  0.06,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  11.045,
+                            "duration":  0.08,
+                            "viseme":  7
+                        },
+                        {
+                            "start":  11.125,
+                            "duration":  0.08,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  11.205,
+                            "duration":  0.08,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  11.285,
+                            "duration":  0.055,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  11.34,
+                            "duration":  0.06,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  11.4,
+                            "duration":  0.075,
+                            "viseme":  7
+                        },
+                        {
+                            "start":  11.475,
+                            "duration":  0.069999999999999993,
+                            "viseme":  5
+                        },
+                        {
+                            "start":  11.545,
+                            "duration":  0.065,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  11.61,
+                            "duration":  0.075,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  11.684999999999999,
+                            "duration":  0.055,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  11.74,
+                            "duration":  0.06,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  11.799999999999999,
+                            "duration":  0.069999999999999993,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  11.87,
+                            "duration":  0.11,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  11.979999999999999,
+                            "duration":  0.049999999999999996,
+                            "viseme":  17
+                        },
+                        {
+                            "start":  12.03,
+                            "duration":  0.06,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  12.09,
+                            "duration":  0.145,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  12.235,
+                            "duration":  0.835,
+                            "viseme":  0
+                        }
+                    ],
+        "audio":  "audio/intro.wav",
+        "id":  "intro",
+        "text":  "Hello. I\u0027m Sentinel. A familiar face for your ideas, your questions, and your next step. For now, this is a small glimpse of how we could work together.",
+        "timingSource":  "windows-zira-viseme-events"
+    },
+    {
+        "visemes":  [
+                        {
+                            "start":  0,
+                            "duration":  0.11,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  0.11,
+                            "duration":  0.069999999999999993,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  0.18,
+                            "duration":  0.08,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  0.26,
+                            "duration":  0.155,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  0.415,
+                            "duration":  0.04,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  0.415,
+                            "duration":  0.04,
+                            "viseme":  16
+                        },
+                        {
+                            "start":  0.495,
+                            "duration":  0.049999999999999996,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  0.54499999999999993,
+                            "duration":  0.075,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  0.62,
+                            "duration":  0.105,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  0.725,
+                            "duration":  0.13499999999999998,
+                            "viseme":  3
+                        },
+                        {
+                            "start":  0.86,
+                            "duration":  0.065,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  0.92499999999999993,
+                            "duration":  0.065,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  0.99,
+                            "duration":  0.075,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  1.065,
+                            "duration":  0.09,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  1.155,
+                            "duration":  0.075,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  1.23,
+                            "duration":  0.06,
+                            "viseme":  7
+                        },
+                        {
+                            "start":  1.29,
+                            "duration":  0.075,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  1.365,
+                            "duration":  0.065,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  1.43,
+                            "duration":  0.075,
+                            "viseme":  2
+                        },
+                        {
+                            "start":  1.43,
+                            "duration":  0.075,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  1.5799999999999998,
+                            "duration":  0.08,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  1.66,
+                            "duration":  0.105,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  1.765,
+                            "duration":  0.19499999999999998,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  1.96,
+                            "duration":  0.445,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  2.405,
+                            "duration":  0.069999999999999993,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  2.475,
+                            "duration":  0.049999999999999996,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  2.525,
+                            "duration":  0.08,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  2.605,
+                            "duration":  0.075,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  2.6799999999999997,
+                            "duration":  0.055,
+                            "viseme":  14
+                        },
+                        {
+                            "start":  2.735,
+                            "duration":  0.125,
+                            "viseme":  3
+                        },
+                        {
+                            "start":  2.86,
+                            "duration":  0.075,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  2.935,
+                            "duration":  0.06,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  2.9949999999999997,
+                            "duration":  0.065,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  3.06,
+                            "duration":  0.084999999999999992,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  3.145,
+                            "duration":  0.084999999999999992,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  3.23,
+                            "duration":  0.069999999999999993,
+                            "viseme":  7
+                        },
+                        {
+                            "start":  3.3,
+                            "duration":  0.084999999999999992,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  3.385,
+                            "duration":  0.084999999999999992,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  3.4699999999999998,
+                            "duration":  0.049999999999999996,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  3.4699999999999998,
+                            "duration":  0.049999999999999996,
+                            "viseme":  16
+                        },
+                        {
+                            "start":  3.57,
+                            "duration":  0.069999999999999993,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  3.6399999999999997,
+                            "duration":  0.13499999999999998,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  3.775,
+                            "duration":  0.445,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  4.22,
+                            "duration":  0.08,
+                            "viseme":  3
+                        },
+                        {
+                            "start":  4.3,
+                            "duration":  0.06,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  4.3599999999999994,
+                            "duration":  0.13,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  4.49,
+                            "duration":  0.16,
+                            "viseme":  3
+                        },
+                        {
+                            "start":  4.6499999999999995,
+                            "duration":  0.08,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  4.7299999999999995,
+                            "duration":  0.049999999999999996,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  4.7799999999999994,
+                            "duration":  0.075,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  4.8549999999999995,
+                            "duration":  0.09,
+                            "viseme":  18
+                        },
+                        {
+                            "start":  4.9449999999999994,
+                            "duration":  0.04,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  4.9849999999999994,
+                            "duration":  0.069999999999999993,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  5.055,
+                            "duration":  0.055,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  5.1099999999999994,
+                            "duration":  0.084999999999999992,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  5.1949999999999994,
+                            "duration":  0.06,
+                            "viseme":  7
+                        },
+                        {
+                            "start":  5.255,
+                            "duration":  0.065,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  5.3199999999999994,
+                            "duration":  0.065,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  5.385,
+                            "duration":  0.084999999999999992,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  5.47,
+                            "duration":  0.055,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  5.5249999999999995,
+                            "duration":  0.08,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  5.6049999999999995,
+                            "duration":  0.099999999999999992,
+                            "viseme":  18
+                        },
+                        {
+                            "start":  5.705,
+                            "duration":  0.099999999999999992,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  5.805,
+                            "duration":  0.13,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  5.935,
+                            "duration":  0.835,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  6.77,
+                            "duration":  0.11,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  6.88,
+                            "duration":  0.065,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  6.9449999999999994,
+                            "duration":  0.08,
+                            "viseme":  2
+                        },
+                        {
+                            "start":  6.9449999999999994,
+                            "duration":  0.08,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  7.1049999999999995,
+                            "duration":  0.055,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  7.1599999999999993,
+                            "duration":  0.049999999999999996,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  7.21,
+                            "duration":  0.084999999999999992,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  7.295,
+                            "duration":  0.075,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  7.37,
+                            "duration":  0.049999999999999996,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  7.42,
+                            "duration":  0.065,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  7.4849999999999994,
+                            "duration":  0.11,
+                            "viseme":  16
+                        },
+                        {
+                            "start":  7.595,
+                            "duration":  0.049999999999999996,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  7.645,
+                            "duration":  0.075,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  7.72,
+                            "duration":  0.069999999999999993,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  7.79,
+                            "duration":  0.105,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  7.895,
+                            "duration":  0.04,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  7.935,
+                            "duration":  0.08,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  8.0149999999999988,
+                            "duration":  0.105,
+                            "viseme":  18
+                        },
+                        {
+                            "start":  8.12,
+                            "duration":  0.084999999999999992,
+                            "viseme":  2
+                        },
+                        {
+                            "start":  8.205,
+                            "duration":  0.075,
+                            "viseme":  14
+                        },
+                        {
+                            "start":  8.28,
+                            "duration":  0.125,
+                            "viseme":  8
+                        },
+                        {
+                            "start":  8.405,
+                            "duration":  0.055,
+                            "viseme":  17
+                        },
+                        {
+                            "start":  8.4599999999999991,
+                            "duration":  0.055,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  8.5149999999999988,
+                            "duration":  0.11499999999999999,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  8.629999999999999,
+                            "duration":  0.105,
+                            "viseme":  2
+                        },
+                        {
+                            "start":  8.735,
+                            "duration":  0.065,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  8.7999999999999989,
+                            "duration":  0.04,
+                            "viseme":  18
+                        },
+                        {
+                            "start":  8.84,
+                            "duration":  0.024999999999999998,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  8.865,
+                            "duration":  0.04,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  8.905,
+                            "duration":  0.12,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  9.025,
+                            "duration":  0.06,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  9.025,
+                            "duration":  0.06,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  9.145,
+                            "duration":  0.12,
+                            "viseme":  16
+                        },
+                        {
+                            "start":  9.2649999999999988,
+                            "duration":  0.065,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  9.33,
+                            "duration":  0.145,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  9.475,
+                            "duration":  0.835,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  10.309999999999999,
+                            "duration":  0.11,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  10.42,
+                            "duration":  0.065,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  10.485,
+                            "duration":  0.065,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  10.549999999999999,
+                            "duration":  0.055,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  10.604999999999999,
+                            "duration":  0.11,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  10.604999999999999,
+                            "duration":  0.11,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  10.825,
+                            "duration":  0.445,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  11.27,
+                            "duration":  0.09,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  11.36,
+                            "duration":  0.105,
+                            "viseme":  7
+                        },
+                        {
+                            "start":  11.465,
+                            "duration":  0.08,
+                            "viseme":  2
+                        },
+                        {
+                            "start":  11.545,
+                            "duration":  0.075,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  11.62,
+                            "duration":  0.099999999999999992,
+                            "viseme":  12
+                        },
+                        {
+                            "start":  11.719999999999999,
+                            "duration":  0.075,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  11.795,
+                            "duration":  0.09,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  11.885,
+                            "duration":  0.06,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  11.945,
+                            "duration":  0.065,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  12.01,
+                            "duration":  0.06,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  12.07,
+                            "duration":  0.11499999999999999,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  12.184999999999999,
+                            "duration":  0.069999999999999993,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  12.254999999999999,
+                            "duration":  0.034999999999999996,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  12.29,
+                            "duration":  0.049999999999999996,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  12.34,
+                            "duration":  0.09,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  12.43,
+                            "duration":  0.04,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  12.469999999999999,
+                            "duration":  0.065,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  12.535,
+                            "duration":  0.075,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  12.61,
+                            "duration":  0.069999999999999993,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  12.68,
+                            "duration":  0.08,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  12.76,
+                            "duration":  0.069999999999999993,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  12.83,
+                            "duration":  0.04,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  12.87,
+                            "duration":  0.065,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  12.934999999999999,
+                            "duration":  0.09,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  13.024999999999999,
+                            "duration":  0.069999999999999993,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  13.094999999999999,
+                            "duration":  0.049999999999999996,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  13.145,
+                            "duration":  0.041999999999999996,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  13.145,
+                            "duration":  0.041999999999999996,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  13.229999999999999,
+                            "duration":  0.12,
+                            "viseme":  16
+                        },
+                        {
+                            "start":  13.35,
+                            "duration":  0.065,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  13.415,
+                            "duration":  0.145,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  13.559999999999999,
+                            "duration":  0.835,
+                            "viseme":  0
+                        }
+                    ],
+        "audio":  "audio/capabilities.wav",
+        "id":  "capabilities",
+        "text":  "Imagine talking through an idea, exploring a question, or pausing for a quick briefing. My expressions can follow the conversation. Today, you are hearing a scripted demonstration.",
+        "timingSource":  "windows-zira-viseme-events"
+    },
+    {
+        "visemes":  [
+                        {
+                            "start":  0,
+                            "duration":  0.11,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  0.11,
+                            "duration":  0.084999999999999992,
+                            "viseme":  12
+                        },
+                        {
+                            "start":  0.19499999999999998,
+                            "duration":  0.09,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  0.285,
+                            "duration":  0.09,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  0.375,
+                            "duration":  0.069999999999999993,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  0.445,
+                            "duration":  0.075,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  0.52,
+                            "duration":  0.06,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  0.58,
+                            "duration":  0.13,
+                            "viseme":  18
+                        },
+                        {
+                            "start":  0.71,
+                            "duration":  0.08,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  0.78999999999999992,
+                            "duration":  0.049999999999999996,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  0.84,
+                            "duration":  0.084999999999999992,
+                            "viseme":  16
+                        },
+                        {
+                            "start":  0.92499999999999993,
+                            "duration":  0.034999999999999996,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  0.96,
+                            "duration":  0.034999999999999996,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  0.995,
+                            "duration":  0.04,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  1.035,
+                            "duration":  0.06,
+                            "viseme":  14
+                        },
+                        {
+                            "start":  1.095,
+                            "duration":  0.09,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  1.185,
+                            "duration":  0.06,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  1.2449999999999999,
+                            "duration":  0.075,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  1.3199999999999998,
+                            "duration":  0.105,
+                            "viseme":  18
+                        },
+                        {
+                            "start":  1.425,
+                            "duration":  0.09,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  1.515,
+                            "duration":  0.13499999999999998,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  1.65,
+                            "duration":  0.835,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  2.485,
+                            "duration":  0.11,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  2.5949999999999998,
+                            "duration":  0.11499999999999999,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  2.71,
+                            "duration":  0.069999999999999993,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  2.78,
+                            "duration":  0.09,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  2.8699999999999997,
+                            "duration":  0.13499999999999998,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  3.005,
+                            "duration":  0.069999999999999993,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  3.0749999999999997,
+                            "duration":  0.069999999999999993,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  3.145,
+                            "duration":  0.04,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  3.185,
+                            "duration":  0.055,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  3.2399999999999998,
+                            "duration":  0.065,
+                            "viseme":  14
+                        },
+                        {
+                            "start":  3.3049999999999997,
+                            "duration":  0.09,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  3.395,
+                            "duration":  0.049999999999999996,
+                            "viseme":  2
+                        },
+                        {
+                            "start":  3.445,
+                            "duration":  0.099999999999999992,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  3.545,
+                            "duration":  0.08,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  3.625,
+                            "duration":  0.065,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  3.69,
+                            "duration":  0.034999999999999996,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  3.7249999999999996,
+                            "duration":  0.084999999999999992,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  3.8099999999999996,
+                            "duration":  0.11,
+                            "viseme":  18
+                        },
+                        {
+                            "start":  3.92,
+                            "duration":  0.04,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  3.96,
+                            "duration":  0.08,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  4.04,
+                            "duration":  0.055,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  4.095,
+                            "duration":  0.06,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  4.155,
+                            "duration":  0.065,
+                            "viseme":  18
+                        },
+                        {
+                            "start":  4.22,
+                            "duration":  0.099999999999999992,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  4.3199999999999994,
+                            "duration":  0.22,
+                            "viseme":  7
+                        },
+                        {
+                            "start":  4.54,
+                            "duration":  0.835,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  5.375,
+                            "duration":  0.11,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  5.4849999999999994,
+                            "duration":  0.075,
+                            "viseme":  7
+                        },
+                        {
+                            "start":  5.56,
+                            "duration":  0.08,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  5.64,
+                            "duration":  0.075,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  5.715,
+                            "duration":  0.069999999999999993,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  5.785,
+                            "duration":  0.145,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  5.93,
+                            "duration":  0.055,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  5.9849999999999994,
+                            "duration":  0.049999999999999996,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  6.035,
+                            "duration":  0.06,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  6.095,
+                            "duration":  0.13,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  6.225,
+                            "duration":  0.04,
+                            "viseme":  14
+                        },
+                        {
+                            "start":  6.265,
+                            "duration":  0.105,
+                            "viseme":  8
+                        },
+                        {
+                            "start":  6.37,
+                            "duration":  0.11499999999999999,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  6.4849999999999994,
+                            "duration":  0.04,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  6.5249999999999995,
+                            "duration":  0.08,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  6.6049999999999995,
+                            "duration":  0.075,
+                            "viseme":  14
+                        },
+                        {
+                            "start":  6.68,
+                            "duration":  0.16,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  6.84,
+                            "duration":  0.11499999999999999,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  6.955,
+                            "duration":  0.445,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  7.3999999999999995,
+                            "duration":  0.065,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  7.465,
+                            "duration":  0.075,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  7.54,
+                            "duration":  0.13,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  7.67,
+                            "duration":  0.12,
+                            "viseme":  7
+                        },
+                        {
+                            "start":  7.79,
+                            "duration":  0.11,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  7.8999999999999995,
+                            "duration":  0.075,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  7.975,
+                            "duration":  0.075,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  8.0499999999999989,
+                            "duration":  0.099999999999999992,
+                            "viseme":  7
+                        },
+                        {
+                            "start":  8.15,
+                            "duration":  0.092,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  8.15,
+                            "duration":  0.092,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  8.3349999999999991,
+                            "duration":  0.13,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  8.465,
+                            "duration":  0.835,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  9.2999999999999989,
+                            "duration":  0.11,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  9.41,
+                            "duration":  0.075,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  9.485,
+                            "duration":  0.09,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  9.575,
+                            "duration":  0.08,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  9.655,
+                            "duration":  0.065,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  9.7199999999999989,
+                            "duration":  0.065,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  9.785,
+                            "duration":  0.105,
+                            "viseme":  12
+                        },
+                        {
+                            "start":  9.8899999999999988,
+                            "duration":  0.084999999999999992,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  9.975,
+                            "duration":  0.065,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  10.04,
+                            "duration":  0.12,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  10.16,
+                            "duration":  0.08,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  10.24,
+                            "duration":  0.08,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  10.32,
+                            "duration":  0.084999999999999992,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  10.405,
+                            "duration":  0.075,
+                            "viseme":  18
+                        },
+                        {
+                            "start":  10.479999999999999,
+                            "duration":  0.03,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  10.51,
+                            "duration":  0.049999999999999996,
+                            "viseme":  2
+                        },
+                        {
+                            "start":  10.559999999999999,
+                            "duration":  0.105,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  10.665,
+                            "duration":  0.06,
+                            "viseme":  14
+                        },
+                        {
+                            "start":  10.725,
+                            "duration":  0.06,
+                            "viseme":  2
+                        },
+                        {
+                            "start":  10.725,
+                            "duration":  0.06,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  10.844999999999999,
+                            "duration":  0.075,
+                            "viseme":  18
+                        },
+                        {
+                            "start":  10.92,
+                            "duration":  0.069999999999999993,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  10.99,
+                            "duration":  0.105,
+                            "viseme":  2
+                        },
+                        {
+                            "start":  11.094999999999999,
+                            "duration":  0.034999999999999996,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  11.129999999999999,
+                            "duration":  0.055,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  11.184999999999999,
+                            "duration":  0.04,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  11.225,
+                            "duration":  0.055,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  11.28,
+                            "duration":  0.084999999999999992,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  11.365,
+                            "duration":  0.09,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  11.455,
+                            "duration":  0.13,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  11.584999999999999,
+                            "duration":  0.835,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  12.42,
+                            "duration":  0.11,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  12.53,
+                            "duration":  0.06,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  12.53,
+                            "duration":  0.06,
+                            "viseme":  16
+                        },
+                        {
+                            "start":  12.649999999999999,
+                            "duration":  0.125,
+                            "viseme":  7
+                        },
+                        {
+                            "start":  12.774999999999999,
+                            "duration":  0.075,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  12.85,
+                            "duration":  0.06,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  12.91,
+                            "duration":  0.13499999999999998,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  13.045,
+                            "duration":  0.069999999999999993,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  13.115,
+                            "duration":  0.069999999999999993,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  13.184999999999999,
+                            "duration":  0.049999999999999996,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  13.235,
+                            "duration":  0.065,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  13.299999999999999,
+                            "duration":  0.13499999999999998,
+                            "viseme":  14
+                        },
+                        {
+                            "start":  13.434999999999999,
+                            "duration":  0.445,
+                            "viseme":  0
+                        },
+                        {
+                            "start":  13.879999999999999,
+                            "duration":  0.06,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  13.94,
+                            "duration":  0.065,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  14.004999999999999,
+                            "duration":  0.055,
+                            "viseme":  7
+                        },
+                        {
+                            "start":  14.059999999999999,
+                            "duration":  0.08,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  14.139999999999999,
+                            "duration":  0.08,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  14.219999999999999,
+                            "duration":  0.06,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  14.28,
+                            "duration":  0.055,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  14.334999999999999,
+                            "duration":  0.055,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  14.389999999999999,
+                            "duration":  0.049999999999999996,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  14.44,
+                            "duration":  0.084999999999999992,
+                            "viseme":  15
+                        },
+                        {
+                            "start":  14.524999999999999,
+                            "duration":  0.075,
+                            "viseme":  21
+                        },
+                        {
+                            "start":  14.6,
+                            "duration":  0.055,
+                            "viseme":  14
+                        },
+                        {
+                            "start":  14.655,
+                            "duration":  0.12,
+                            "viseme":  3
+                        },
+                        {
+                            "start":  14.774999999999999,
+                            "duration":  0.099999999999999992,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  14.875,
+                            "duration":  0.069999999999999993,
+                            "viseme":  6
+                        },
+                        {
+                            "start":  14.944999999999999,
+                            "duration":  0.055,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  15,
+                            "duration":  0.065,
+                            "viseme":  19
+                        },
+                        {
+                            "start":  15.065,
+                            "duration":  0.06,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  15.125,
+                            "duration":  0.069999999999999993,
+                            "viseme":  20
+                        },
+                        {
+                            "start":  15.194999999999999,
+                            "duration":  0.11,
+                            "viseme":  4
+                        },
+                        {
+                            "start":  15.305,
+                            "duration":  0.049999999999999996,
+                            "viseme":  17
+                        },
+                        {
+                            "start":  15.354999999999999,
+                            "duration":  0.06,
+                            "viseme":  1
+                        },
+                        {
+                            "start":  15.415,
+                            "duration":  0.145,
+                            "viseme":  13
+                        },
+                        {
+                            "start":  15.559999999999999,
+                            "duration":  0.835,
+                            "viseme":  0
+                        }
+                    ],
+        "audio":  "audio/briefing.wav",
+        "id":  "briefing",
+        "text":  "Here is a fictional briefing. Three signals are ready for review. One needs a closer look, and two can wait. Nothing here comes from live monitoring. Choose a signal, and we could explore it together.",
+        "timingSource":  "windows-zira-viseme-events"
+    }
+]
