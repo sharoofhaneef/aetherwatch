@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from pathlib import Path
 from typing import Annotated
 
@@ -257,28 +258,58 @@ def api_dossier(entity: str | None = None, days: Days = 2.0) -> str:
             else situation_dossier(store(), days=days, cfg=CONFIG))
 
 
-def serve(host: str = "127.0.0.1", port: int = 8788, collect: bool = False) -> None:
+def _warm_up(stop, collect: bool) -> None:
+    """Index, publish and run workstation maintenance, then collect if asked.
+
+    Everything here used to run before `uvicorn.run`, which meant the port did
+    not open until it finished. On a corpus with a collection backlog that was
+    measured at over fifteen minutes of solid CPU in `maintenance` alone, with
+    no output: the application was simply unreachable and silent, and looked
+    hung rather than busy.
+
+    It stays one thread, in the original order, so there is still exactly one
+    background writer against SQLite at a time - the collector starting while
+    maintenance was mid-write would be a new kind of contention, not a fix. Each
+    phase says how long it took, because an invisible wait is what made this
+    hard to diagnose in the first place.
+    """
     from .intelligence import bootstrap, publish
     from .workstation import maintenance
-    bootstrap(store())
-    publish(store())
-    # Without this the worker never runs for a read-only `serve`, and
-    # /api/workstation/v1/health reports `not_running` forever.
-    maintenance(store())
-    import threading
-    stop=threading.Event()
-    worker=None
+
+    for name, run in (("index", bootstrap), ("publish", publish), ("maintenance", maintenance)):
+        started = time.time()
+        try:
+            run(store())
+        except Exception as exc:  # a warm-up failure must not take the server down
+            print(f"warm-up {name} failed after {time.time() - started:.1f}s: "
+                  f"{type(exc).__name__}: {exc}", flush=True)
+            continue
+        print(f"warm-up {name} finished in {time.time() - started:.1f}s", flush=True)
+        if stop.is_set():
+            return
+
     if collect:
         from .daemon import Daemon
-        worker=threading.Thread(target=Daemon(store().cfg).run,kwargs={'stop_event':stop},daemon=True)
-        worker.start()
+        Daemon(store().cfg).run(stop_event=stop)
+
+
+def serve(host: str = "127.0.0.1", port: int = 8788, collect: bool = False) -> None:
+    import threading
+
     import uvicorn
+
+    stop = threading.Event()
+    # Warm-up runs behind the bind, so the surfaces answer immediately. What it
+    # produces is the workstation's own health and assessments; until it lands,
+    # /api/workstation/v1/health reports `not_running`, which is the truthful
+    # reading of a worker that has not run yet rather than a defect.
+    worker = threading.Thread(target=_warm_up, args=(stop, collect), daemon=True)
+    worker.start()
     try:
         uvicorn.run(app, host=host, port=port, log_level="warning")
     finally:
         stop.set()
-        if worker:
-            worker.join(timeout=2)
+        worker.join(timeout=2)
 
 
 from .intel_api import router as intelligence_router
