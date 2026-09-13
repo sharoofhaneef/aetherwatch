@@ -316,6 +316,60 @@ def _cmd_archive(args) -> int:
     return 0
 
 
+def _cmd_cleanup_reviews(args) -> int:
+    """Report, and on `--apply` remove, the review markers the old walk amplified.
+
+    Dry by default and loud either way. A migration that deletes tens of
+    thousands of rows should never be something you can run by accident, and the
+    counts are the whole point: `PLAN-ABSORPTION.md` A0 asks for before and after
+    rather than a silent delete.
+    """
+    from .workstation_cleanup import VERSION, apply, backup, census
+
+    store = Store(CONFIG)
+    def show(label, c):
+        print(f"  {label:7} records {c['records']:>7,}  "
+              f"(review {c['reviews']:>7,}  delivery {c['deliveries']:>3,}  "
+              f"other {c['other']:>3,})   edges {c['edges']:>8,}")
+
+    with store._conn() as c:
+        before = census(c)
+    print(f"migration {VERSION}: amplified correction-review markers")
+    print(f"  database   {CONFIG.db_path} ({CONFIG.db_path.stat().st_size/1e6:.0f} MB)")
+    print(f"  markers span {before['review_span'][0]} -> {before['review_span'][1]}")
+    show("before", before)
+    print(f"  to delete  records {before['doomed_records']:>7,}  "
+          f"edges {before['doomed_edges']:>8,}   (target is itself a review marker)")
+    print(f"  to keep    {before['kept_reviews_on_delivery']} markers on a delivery, "
+          f"{before['kept_reviews_on_assessment']} on an assessment; "
+          f"the fixed walk can still produce both")
+    if before['applied']:
+        print(f"  already applied; nothing to do")
+        return 0
+    if not args.apply:
+        print("\n  dry run: nothing was written. Re-run with --apply to migrate.")
+        return 0
+    if args.backup:
+        started = time.time()
+        dest = backup(CONFIG.db_path)
+        print(f"\n  backup     {dest} ({dest.stat().st_size/1e6:.0f} MB, "
+              f"{time.time()-started:.1f}s)")
+    else:
+        print("\n  backup     SKIPPED at your request")
+    started = time.time()
+    with store._conn() as c:
+        result = apply(c)
+    print(f"  deleted    records {result['records']:>7,}  edges {result['edges']:>8,}"
+          f"   in {time.time()-started:.1f}s")
+    with store._conn() as c:
+        after = census(c)
+    show("after", after)
+    if after['doomed_records']:
+        print(f"  WARNING: {after['doomed_records']} amplified markers remain")
+        return 1
+    return 0
+
+
 def _cmd_migrate(args) -> int:
     """Promote the CAMEO fields out of `raw` into real columns.
 
@@ -806,6 +860,15 @@ def main(argv: list[str] | None = None) -> int:
     p_prune = sub.add_parser("prune", help="apply retention")
     p_prune.add_argument("--days", type=int, default=None)
     p_prune.set_defaults(fn=_cmd_prune)
+
+    p_cr = sub.add_parser(
+        "cleanup-reviews",
+        help="report (and with --apply, remove) the amplified correction-review markers")
+    p_cr.add_argument("--apply", action="store_true",
+                      help="actually delete; without it this only reports")
+    p_cr.add_argument("--no-backup", dest="backup", action="store_false",
+                      help="skip the pre-migration backup (not advised)")
+    p_cr.set_defaults(fn=_cmd_cleanup_reviews, backup=True)
 
     from .workstation_cli import register as register_workstation
     register_workstation(sub)

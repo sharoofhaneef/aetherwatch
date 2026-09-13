@@ -1,26 +1,66 @@
 # AETHERWATCH — unification plan
 
-**Status: approved, not started.** Written 2026-09-12 on branch
-`feature/evidence-workstation` at `72c777f`. This supersedes the *scope* (not the content) of
-`PLAN-interface.md`, which specified this shell and was never executed.
+**Status: partly built, and partly abandoned. Corrected 2026-09-13 — see the stage table.**
+Written 2026-09-12 on branch `feature/evidence-workstation` at `72c777f`. This supersedes the
+*scope* (not the content) of `PLAN-interface.md`, which specified this shell and was never
+executed.
 
 This document is the tracker. **Update the stage table and append to the change log below as
 work lands**, the same way `EVIDENCE-WORKSTATION-BUILD-LOG.md` records its sessions. A later
 session should be able to read this file alone and know exactly where the work stopped.
 
+**Sequencing from Stage 4 onward is superseded by `PLAN-ABSORPTION.md`**, which re-plans the
+retirement of the five surfaces around what was actually built — a `/command` shell reading the
+three existing API generations directly — rather than around the `/api/v2` layer this document
+assumed. The *content* of Stage 5 is unchanged and is carried there as A6.
+
 ## Stage status
 
 | stage | what | status |
 |---|---|---|
-| 0 | Design canvas — approval gate | ☐ not started |
+| 0 | Design canvas — approval gate | ☐ not started — superseded by `PLAN-SENTINEL.md`, whose reference art served as the approval gate |
 | 1 | Wiring and correctness (worker, single build, bake, clustering, dead panels) | ☑ done 2026-09-12 |
-| 2 | `/api/v2` unified read layer (`query.py`, `api_v2.py`) | ☐ not started |
-| 3 | Shared tokens + application shell (`web/shared/`, `web/shell/`) | ☐ not started |
-| 4 | Re-home the five surfaces as workspaces | ☐ not started |
-| 5 | Vocabulary, docs, tests | ☐ not started |
+| 2 | `/api/v2` unified read layer (`query.py`, `api_v2.py`) | ✗ **abandoned** 2026-09-12 — do not build |
+| 3 | Shared tokens + application shell (`web/shared/`, `web/shell/`) | ◐ **partly built** 2026-09-12/13 as `web/shared/tokens.css` + `web/command/` |
+| 4 | Re-home the five surfaces as workspaces | ☐ not started — re-planned as `PLAN-ABSORPTION.md` A2–A5 |
+| 5 | Vocabulary, docs, tests | ☐ not started — carried to `PLAN-ABSORPTION.md` A6 |
 
 Mark a stage ☑ only when its slice of the **Verification** section at the foot of this
-document passes. Partial work stays ☐ with a note in the change log saying what landed.
+document passes. Partial work stays ◐ with a note in the change log saying exactly what landed
+and what did not; ☐ must mean nothing was built, or the table lies to the next reader.
+
+### Stage 2 — abandoned, with the reason
+
+`worldmonitor/query.py` and `worldmonitor/api_v2.py` were specified in full below and **never
+written**. Verified 2026-09-13: neither file exists, and no `/api/v2` route is registered in
+`api.py`. This was a deliberate abandonment, not an oversight.
+
+The reason: `/command` reads the three existing API generations directly — `/api/*`,
+`/api/intel/v1/*` and `/api/workstation/v1/*` — and that turned out to be enough. A delegation-
+only router would have added a fourth generation of URLs, a second name for every route, and a
+migration for the four surfaces still on the old ones, in exchange for a scope parser that one
+consumer needed. The shared-scope problem Stage 2 existed to solve is real, but it is a
+*front-end* problem here, and it is solved in `PLAN-ABSORPTION.md` A3 by threading one knowledge
+cutoff through the views — the backend already accepts `at` on the routes that matter.
+
+**The Stage 2 section that remains below is kept for the record, not as an instruction.** Do not
+build it.
+
+### Stage 3 — what actually landed
+
+| piece | state |
+|---|---|
+| `web/shared/tokens.css` | ☑ built, mounted at `/shared`, and the only place a colour is defined in the new surface (0 raw hex outside it) |
+| The shell | ☑ built — as `web/command/`, mounted at `/command`, **not** `web/shell/` at `/` |
+| Left nav | ◐ four views (Overview · Signals · Cases · Sources), not the six named below |
+| Masthead | ◐ identity and collection freshness; no global search, no compact toggle |
+| Right inspector | ✗ not built as one shared component |
+| Bottom time control | ✗ not built — this is the Stage 3 piece with the most left in it, and it is `PLAN-ABSORPTION.md` A3's hardest item |
+| A real router | ✗ `app.js:522,556` switches views on `location.hash`; there is no `pushState`, so cases and filters are still not linkable |
+
+The naming difference is not cosmetic: a reader looking for `web/shell/` at `/` finds four
+legacy surfaces instead and can easily conclude the shell was never built. It was. It is
+`/command`.
 
 ## Baseline measurements — 2026-09-12, before any change
 
@@ -69,6 +109,21 @@ was deliberately left)*
   undo it (use the analyst split, or restore and re-run); and 81 fingerprints still sit across
   multiple cases because re-notifications more than 2 days apart fall outside the ±2-day window.
   Both are consequences of the GDACS decision above, not wiring faults.
+- **2026-09-13 — the record corrected, nothing built.** This file had reported itself as
+  "approved, not started" since it was written, while its own table marked Stage 1 done and two
+  further stages had been built or abandoned without an entry here. Corrected against the working
+  tree at `089def2`: **Stage 2 marked abandoned** — `query.py` and `api_v2.py` do not exist and
+  no `/api/v2` route is registered, because `/command` reads the three existing API generations
+  directly; **Stage 3 marked partly built** — `web/shared/tokens.css` exists and is mounted at
+  `/shared`, and the shell exists as `web/command/` at `/command` rather than `web/shell/` at
+  `/`, with the inspector, the time control and a real router still unbuilt. A **◐ partly**
+  marker was added to the convention, because a partial stage left at ☐ is what produced this
+  misreport. Sequencing from Stage 4 onward now lives in `PLAN-ABSORPTION.md`; Stage 5's content
+  is carried there unchanged as A6. **Verified, not assumed:** `ls worldmonitor/query.py
+  worldmonitor/api_v2.py` → neither exists; `grep '/api/v2' worldmonitor/api.py` → no match;
+  `worldmonitor/web/shared/tokens.css` present; `api.py:326-327` mounts `/command` and `/shared`;
+  `web/command/app.js:522,556` switches on `location.hash` with no `pushState`. No code changed
+  and all six suites stayed green at 180 checks.
 
 ---
 
@@ -99,7 +154,7 @@ doorways into Daily impact and the Evidence workstation.
 | | |
 |---|---|
 | **Structure** | One shell. Overview is home. Daily and Investigate are nav items, not exits. |
-| **APIs** | New thin `/api/v2/*` read layer delegating to existing engines. Three old routers stay registered and untouched. |
+| **APIs** | ~~New thin `/api/v2/*` read layer delegating to existing engines.~~ **Abandoned** — the shell reads the three existing routers directly, and they stay registered and untouched. |
 | **Clustering** | Fix it — retune `intelligence.ingest` grouping so cases hold multiple sources. |
 | **Design** | Publish a design canvas for approval **before** implementing. |
 
@@ -320,7 +375,12 @@ Independent of the UI, and the shell needs the data it produces.
   carries `block_sha256` (905 → 130 bytes), and nothing anywhere read the block off a
   delivery record.
 
-### Stage 2 — The unified read layer
+### Stage 2 — The unified read layer — ✗ ABANDONED, DO NOT BUILD
+
+> **Abandoned 2026-09-12; recorded 2026-09-13.** Neither file below was written and no `/api/v2`
+> route exists. `/command` reads the three existing API generations directly. This section is
+> retained as the record of a decision, not as an instruction — see *Stage 2 — abandoned, with
+> the reason* near the top of this document.
 
 - **`worldmonitor/query.py`** (new) — a `QueryScope` dataclass carrying the one shared scope
   PLAN-interface item 4 names: event-time window, optional knowledge cutoff, region, source,
@@ -345,7 +405,12 @@ Independent of the UI, and the shell needs the data it produces.
 - Register in `api.py` beside the existing two routers. **Old routes are not touched**, so
   `tests/test_research_api.py`, `test_intelligence.py` and `test_workstation.py` keep passing.
 
-### Stage 3 — Shared tokens and the shell
+### Stage 3 — Shared tokens and the shell — ◐ PARTLY BUILT
+
+> **Built 2026-09-12/13 under different names.** `web/shared/tokens.css` landed as specified.
+> The shell landed as **`web/command/` at `/command`**, not `web/shell/` at `/`. The inspector,
+> the bottom time control and the `pushState` router below are still unbuilt; see *Stage 3 —
+> what actually landed* near the top of this document for the piece-by-piece state.
 
 - **`worldmonitor/web/shared/tokens.css`** (new) — the token file above; the only place a color,
   font, radius or spacing step is defined.
@@ -367,7 +432,7 @@ inspector, search and time control. No engine logic moves.
 
 | workspace | from |
 |---|---|
-| Overview | `web/prototype/app.js` map + `template.html` posture/hotspots, reading `/api/v2/overview` |
+| Overview | `web/prototype/app.js` map + `template.html` posture/hotspots, reading ~~`/api/v2/overview`~~ `/api/snapshot` + `/api/escalation` (v2 abandoned) |
 | Daily | `web/intelligence/app.js` briefing view |
 | Investigate | `web/workstation/app.js` queue/case/graph + `web/console.html` search, entity, compare, framing, spikes, dossier |
 | Patterns · Watchlist · Sources | `web/intelligence/app.js` remaining views + workstation source health |
@@ -379,7 +444,7 @@ inspector, search and time control. No engine logic moves.
 - Delete `web/prototype/`, `web/intelligence/`, `web/workstation/`, `web/console.html` only once
   their workspaces are verified; `web/template.html` **stays** — the standalone export is
   deliberate per README and PLAN-interface item 7.
-- Update `pyproject.toml` `[tool.setuptools.package-data]` for `web/shared/*` and `web/shell/*`
+- Update `pyproject.toml` `[tool.setuptools.package-data]` for `web/shared/*` and `web/command/*`
   (and drop the removed directories), or the installed package ships without assets.
 
 ### Stage 5 — Vocabulary, docs, tests
@@ -388,8 +453,8 @@ inspector, search and time control. No engine logic moves.
 - `README.md`: replace "Three front ends" with the single application; keep the CLI and the
   static export documented. Update `docs/INTELLIGENCE.md` route references.
 - New `docs/PLAN-interface.md` status line: implemented, with what was and was not built.
-- Tests: shell routing is JS, so cover the seam in Python — `/api/v2/*` bounds and delegation,
-  the redirects, and the clustering regression.
+- Tests: shell routing is JS, so cover the seam in Python — ~~`/api/v2/*` bounds and delegation~~
+  (abandoned), the redirects, and the clustering regression.
 
 ---
 
@@ -424,8 +489,9 @@ passed on 2026-09-12; steps 7-11 belong to Stages 3 and 4 and are still open.
    `block`. *Result: both 12 Sep 12:51 (was 6 Sep vs 12 Sep); published record 905 → 130 bytes.*
 7. **Navigation.** From Overview reach Daily, Investigate and back with the browser back button;
    copy a case URL, open it in a new tab, land on the same case. No dead ends.
-8. **One theme.** `grep -rE "#[0-9a-fA-F]{6}" worldmonitor/web/shell worldmonitor/web/shared`
-   returns hits only inside `tokens.css`.
+8. **One theme.** `grep -rE "#[0-9a-fA-F]{6}" worldmonitor/web/command worldmonitor/web/shared`
+   returns hits only inside `tokens.css`. *(Path corrected 2026-09-13: the shell is `web/command/`.
+   Passing as of `fdabfcd` — 0 raw hex outside `tokens.css`.)*
 9. **One cutoff.** Setting the knowledge cutoff once changes Overview, Daily and Investigate
    together.
 10. **Old links survive.** `/preview/`, `/research`, `/intelligence`, `/workstation` redirect

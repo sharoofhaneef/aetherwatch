@@ -13,7 +13,7 @@ A new session should read, in order: this file, then
 
 | stage | what | status |
 |---|---|---|
-| A0 | Secure what exists — push, clean the review records, correct the record | ☐ not started |
+| A0 | Secure what exists — push, clean the review records, correct the record | ◐ 2026-09-13 — pushed and corrected; the migration is built and rehearsed but **not applied**, and one branch deletion is outstanding |
 | A1 | Close the cheap gaps; retire nothing | ☐ not started |
 | A2 | Absorb `/preview` | ☐ not started |
 | A3 | Absorb `/` and `/intelligence` | ☐ not started |
@@ -64,6 +64,35 @@ Not absorption. Must happen first; every later stage raises the cost of leaving 
 
 **Exit:** `origin/feature/sentinel-command` resolves; review records back to their pre-bug order
 of magnitude; the in-repo stage table matches what is actually built.
+
+### A0 as executed — 2026-09-13
+
+| item | state |
+|---|---|
+| Push `feature/sentinel-command` | ☑ done — `origin/feature/sentinel-command` resolves at `089def2`. **Eleven** commits, not ten: the plan was written at `fdabfcd` and its own commit is the eleventh |
+| Clean the orphaned review records | ◐ **built and rehearsed, not applied.** `worldmonitor cleanup-reviews [--apply]`, `worldmonitor/workstation_cleanup.py`, recorded in `docs/VERIFY-review-cleanup.md`. Awaiting owner approval on the live database |
+| Correct `PLAN-UNIFICATION.md` | ☑ done — Stage 2 marked **abandoned** with the reason, Stage 3 marked **◐ partly built** with a piece-by-piece table, header status corrected, change-log entry appended, and the stale `web/shell/` and `/api/v2` references through the body marked or repointed |
+| Move the governing plan into the repo | ☑ done — `docs/PLAN-SENTINEL.md`, with a stage-status table it never had; `~/.claude/plans/so-this-is-my-warm-bubble.md` is now a stub pointing at it |
+| Delete `feature/evidence-workstation` | ☐ **outstanding** — verified safe (local, remote, `master` and `origin/master` are all `bc16861`; `git log master..feature/evidence-workstation` is empty, so nothing is lost) but the deletion was refused by a tool permission guard. Owner to run it |
+
+**Two corrections to A0's own text, from doing it:**
+
+- **The migration must not be scoped by date.** A0 says to scope it to the marker window on the
+  assumption that day one's 39 markers were the honest pre-bug count. They were not — 33 of those
+  39 already target other markers, so the compounding began inside the first pass and only 6 of
+  them are genuine. The criterion is structural: a marker whose `target` is itself a `review` is
+  one the fixed walk can never produce again. That is 76,156 of 76,186, every one of them inside
+  A0's window. See `docs/VERIFY-review-cleanup.md`.
+- **A backup step was added**, on by default, using SQLite's online backup API rather than
+  copying the file — this database is in WAL mode with a server normally holding it open, so the
+  existing `data/backups/` convention of copying `db`/`-wal`/`-shm` side by side can capture the
+  three at different instants.
+
+**And one hazard A0 does not mention:** a uvicorn process has been listening on 8788 since
+`17:59:59`, which is *before* `dd9292a` was committed at `20:18`. It is running the pre-fix
+`correction_reviews`. It has already taken its one `_warm_up` pass and has written nothing since
+`17:59:28`, but **restarting it on that code after the cleanup would amplify again**. Restart it
+on the current tree around applying the migration.
 
 ## A1 — Close the cheap gaps, retire nothing
 
