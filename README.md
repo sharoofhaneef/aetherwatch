@@ -372,3 +372,7 @@ store grows by roughly 50k events/day.
 Prior art: `koala73/worldmonitor` (AGPL-3.0) covers the same domain at far
 larger scale. Its methodology informed the prior-blend and observability
 damping here; no code was taken from it.
+
+## Licence
+
+AGPL-3.0-only, see [LICENSE](LICENSE). Copyright (C) 2026 Sharoof Haneef.

@@ -1,4 +1,5 @@
 [project]
+license = { text = "AGPL-3.0-only" }
 name = "worldmonitor"
 version = "0.1.0"
 description = "AETHERWATCH — global signal monitor and pattern layer for the sentinel stack"
